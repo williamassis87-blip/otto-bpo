@@ -1,4 +1,4 @@
-/* Importador Inteligente — interações (sem framework; compatível com CSP script-src 'self').
+/* Otto — interações (sem framework; compatível com CSP script-src 'self').
  *
  * - Navegação interna: links e formulários trocam só o conteúdo (#app-main), sem recarregar
  *   o sistema. Se algo falhar, cai para a navegação normal do navegador.

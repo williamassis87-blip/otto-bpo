@@ -36,7 +36,7 @@ def _bool(name: str, default: bool) -> bool:
 
 @dataclass(frozen=True)
 class Settings:
-    app_name: str = "BPO IMPORTADOR INTELIGENTE"
+    app_name: str = "Otto"
     database_url: str = field(
         default_factory=lambda: _url_banco(
             os.getenv("DATABASE_URL", "postgresql+psycopg://bpo:bpo@localhost:5432/bpo_importador")

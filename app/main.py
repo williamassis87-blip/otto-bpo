@@ -1,4 +1,4 @@
-"""Aplicação FastAPI: BPO IMPORTADOR INTELIGENTE + BPO GUARD."""
+"""Aplicação FastAPI: Otto — importador inteligente de notas para BPO (+ BPO Guard)."""
 from __future__ import annotations
 
 from pathlib import Path

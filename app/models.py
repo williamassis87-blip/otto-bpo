@@ -1,4 +1,4 @@
-"""Modelo de dados do BPO Importador Inteligente.
+"""Modelo de dados do Otto (importador inteligente de notas para BPO).
 
 O ciclo de vida da nota (StatusNota) já contempla as fases futuras. Nenhum
 código das Fases 1 e 2 coloca uma nota em LANCADA: isso só poderá acontecer

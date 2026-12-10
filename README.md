@@ -1,4 +1,6 @@
-# BPO IMPORTADOR INTELIGENTE + BPO GUARD
+# Otto — importador inteligente de notas para BPO
+
+> Antes chamado "BPO Importador Inteligente". Inclui o BPO Guard (antifraude e validação fiscal).
 
 **Funcionário digital** para a entrada de notas de compra dos restaurantes atendidos pelo BPO.
 O agente operacional recebe as NF-e (XML) em volume, lê, confere, prepara e executa a entrada no
