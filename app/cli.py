@@ -16,23 +16,51 @@ import logging
 import sys
 from pathlib import Path
 
-from sqlalchemy import select, text
+from sqlalchemy import inspect, select, text
 
 from app import audit
 from app.config import settings
-from app.database import Base, SessionLocal, engine
+from app.database import SessionLocal, engine
 from app.models import Perfil, Restaurante, Usuario
 from app.security import hash_senha
 
-SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
+RAIZ = Path(__file__).resolve().parent.parent
+SQL_DIR = RAIZ / "sql"
+REVISAO_INICIAL = "0001"  # esquema das Fases 1 e 2 (antes do Alembic)
 
 
-def init_db(eng=engine) -> None:
-    Base.metadata.create_all(eng)
-    if eng.dialect.name == "postgresql":
-        with eng.begin() as conn:
-            conn.execute(text((SQL_DIR / "audit_imutavel.sql").read_text(encoding="utf-8")))
-    print("Banco de dados inicializado.")
+def _alembic_config(conexao):
+    from alembic.config import Config
+
+    cfg = Config(str(RAIZ / "alembic.ini"))
+    cfg.set_main_option("script_location", str(RAIZ / "migrations"))
+    cfg.attributes["connection"] = conexao
+    return cfg
+
+
+def init_db(eng=engine, quiet: bool = False) -> None:
+    """Cria ou atualiza o banco aplicando as migrações do Alembic.
+
+    Banco criado antes do Alembic (Fases 1 e 2, via create_all): tem as tabelas
+    mas não tem `alembic_version`. Nesse caso ele é marcado na revisão inicial
+    (sem recriar nada) e só as migrações seguintes são aplicadas.
+    """
+    from alembic import command
+
+    with eng.begin() as conexao:
+        tabelas = set(inspect(conexao).get_table_names())
+        cfg = _alembic_config(conexao)
+        if "notas_fiscais" in tabelas and "alembic_version" not in tabelas:
+            command.stamp(cfg, REVISAO_INICIAL)
+            if not quiet:
+                print(f"Banco existente sem controle de versão: marcado na revisão {REVISAO_INICIAL}.")
+        command.upgrade(cfg, "head")
+        if conexao.dialect.name == "postgresql":
+            # Reaplica os triggers de imutabilidade (idempotente): garante que estão
+            # presentes mesmo que alguém os tenha removido manualmente.
+            conexao.execute(text((SQL_DIR / "audit_imutavel.sql").read_text(encoding="utf-8")))
+    if not quiet:
+        print("Banco de dados inicializado (migrações aplicadas).")
 
 
 def main(argv: list[str] | None = None) -> int:

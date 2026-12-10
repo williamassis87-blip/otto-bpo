@@ -33,7 +33,7 @@ def engine():
             conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public;"))
     else:
         eng = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    init_db(eng)
+    init_db(eng, quiet=True)
     yield eng
     eng.dispose()
 

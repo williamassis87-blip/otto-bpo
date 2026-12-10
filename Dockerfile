@@ -5,6 +5,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
 COPY sql ./sql
+COPY migrations ./migrations
+COPY alembic.ini .
 RUN useradd -r -u 1000 bpo && mkdir -p /dados/entrada_xml && chown -R bpo /dados
 USER bpo
 EXPOSE 8000
