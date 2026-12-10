@@ -4,8 +4,7 @@
 <div class="login-fundo">
   <section class="login-lado">
     <a href="/" class="marca" aria-label="Otto">
-      <span class="marca-simbolo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v4"/><path d="M14 3v4h4"/><path d="M6 3v18h6"/><path d="m14 18 2.5 2.5L21 15"/><path d="M9 11h5M9 14.5h3"/></svg></span>
-      <span class="marca-nome"><strong>Otto</strong><span>FUNCIONÁRIO DIGITAL DO BPO</span></span>
+      <img class="marca-simbolo-img" src="/static/marca/otto-simbolo.png" alt="" width="34" height="34"><span class="marca-nome"><img class="marca-logo" src="/static/marca/otto-logo.png" alt="Otto" width="70" height="28"><span>FUNCIONÁRIO DIGITAL DO BPO</span></span>
     </a>
     <div>
       <h2>Funcionário digital do BPO.</h2>
@@ -20,6 +19,7 @@
   </section>
   <section class="login-form">
     <form class="login-card" method="post" action="/login" data-nativo>
+      <img class="login-logo-movel" src="/static/marca/otto-logo-escuro.png" alt="Otto" width="90" height="36">
       <h1>Entrar</h1>
       <p class="sub">Use o e-mail e a senha cadastrados pelo administrador.</p>
       {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}

@@ -6,7 +6,8 @@
   <meta name="theme-color" content="#101D32">
   <title>{% block titulo %}{% if self.cabecalho() %}{{ self.cabecalho()|striptags|trim }} · {% endif %}Otto{% endblock %}</title>
   <link rel="preload" href="/static/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/marca/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/static/marca/apple-touch-icon.png">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
 </head>
@@ -17,12 +18,7 @@
   <aside class="sidebar" id="sidebar" aria-label="Menu principal">
     {# A marca inteira (símbolo + nome) volta ao Dashboard, de qualquer página. #}
     <a href="/" class="marca" id="marca" title="Ir para o Dashboard" aria-label="Otto — ir para o Dashboard">
-      <span class="marca-simbolo" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M6 3h8l4 4v4"/><path d="M14 3v4h4"/><path d="M6 3v18h6"/><path d="m14 18 2.5 2.5L21 15"/><path d="M9 11h5M9 14.5h3"/>
-        </svg>
-      </span>
-      <span class="marca-nome"><strong>Otto</strong><span>FUNCIONÁRIO DIGITAL DO BPO</span></span>
+      <img class="marca-simbolo-img" src="/static/marca/otto-simbolo.png" alt="" width="34" height="34"><span class="marca-nome"><img class="marca-logo" src="/static/marca/otto-logo.png" alt="Otto" width="70" height="28"><span>FUNCIONÁRIO DIGITAL DO BPO</span></span>
     </a>
     <nav class="menu" id="menu-principal">
       {% for grupo, itens in menu %}

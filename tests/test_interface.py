@@ -11,7 +11,7 @@ from tests.nfe_factory import nfe_xml
 ROTAS_GESTAO = ["/", "/importar", "/importar?aba=foto", "/importar?aba=pdf", "/notas", "/notas/1", "/notinhas",
                 "/conferencia", "/aprovacoes", "/restaurantes", "/fornecedores", "/produtos", "/produtividade",
                 "/relatorios", "/auditoria", "/configuracoes", "/importacoes/1"]
-MARCA = re.compile(r'<a href="/" class="marca" id="marca"[^>]*>.*?Otto</strong><span>FUNCIONÁRIO DIGITAL DO BPO</span>', re.S)
+MARCA = re.compile(r'<a href="/" class="marca" id="marca"[^>]*>.*?<img class="marca-logo" src="/static/marca/otto-logo.png" alt="Otto"[^>]*><span>FUNCIONÁRIO DIGITAL DO BPO</span>', re.S)
 
 
 @pytest.fixture()
