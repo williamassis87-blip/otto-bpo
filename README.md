@@ -8,7 +8,8 @@ conferência e lançamento de documentos fiscais.
 
 > Antes chamado "BPO Importador Inteligente". Inclui o BPO Guard (antifraude e validação fiscal).
 
-Para a entrada de notas de compra dos restaurantes atendidos pelo BPO, o agente operacional recebe as NF-e (XML) em volume, lê, confere, prepara e executa a entrada no
+Serve a BPOs de **qualquer segmento** (o primeiro cliente atende restaurantes): para a entrada de notas de compra das
+empresas atendidas pelo BPO, o agente operacional recebe as NF-e (XML) em volume, lê, confere, prepara e executa a entrada no
 Asura (Colibri). Pessoas atuam só nas exceções e nas aprovações que exigem responsabilidade humana.
 
 > **Regra inegociável:** nenhuma nota é lançada no Asura sem confirmação do restaurante,

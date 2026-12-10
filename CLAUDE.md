@@ -15,7 +15,13 @@ Use o princípio para decidir prioridades: antes de propor ou construir algo, di
 (menos trabalho humano, lançamento mais seguro, mais automação) ele produz e como será medido. Se não produzir
 nenhum, não é prioridade — diga isso ao usuário em vez de construir.
 
-**Otto** é o **funcionário digital** da Movvix Gestão (BPO de restaurantes): um agente operacional que
+**Para qualquer empresa, não só restaurantes.** O Otto atende BPOs de qualquer segmento; o cliente atendido é
+identificado pelo CNPJ do destinatário e nenhuma regra pode depender do ramo de atividade. No código e no banco a
+empresa atendida ainda se chama `Restaurante` (origem do primeiro cliente): código novo não deve assumir nada
+específico de restaurante, e textos voltados ao mercado falam em "empresa"/"cliente". O destino do lançamento é o
+ERP do cliente — hoje o Asura (Colibri), por meio de um `ConectorAsura`; outros ERPs entram como novos conectores.
+
+**Otto** é o **funcionário digital** da Movvix Gestão (primeiro cliente, BPO de restaurantes): um agente operacional que
 substitui a execução manual da entrada de notas de compra. Ele recebe os XMLs de NF-e em volume,
 lê, identifica fornecedor e restaurante, confere (BPO Guard), relaciona produtos, prepara o
 lançamento e **executa a entrada no Asura** (retaguarda do Colibri) depois das aprovações obrigatórias.
