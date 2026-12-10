@@ -1,5 +1,6 @@
 -- Torna o log de auditoria e os XMLs originais imutáveis no PostgreSQL.
--- Aplicado automaticamente por `python -m app.cli init-db`.
+-- As migrações (migrations/versions) criam estes triggers; `python -m app.cli init-db`
+-- reaplica este arquivo (idempotente) depois de migrar. Mantenha os dois em sincronia.
 
 CREATE OR REPLACE FUNCTION bpo_bloquear_alteracao() RETURNS trigger AS $$
 BEGIN
@@ -25,4 +26,10 @@ CREATE TRIGGER trg_xml_arquivos_imutavel
 
 -- Recomendação de produção: a aplicação conecta com um usuário SEM permissão
 -- de ALTER/DROP/TRIGGER. Só o DBA (dono das tabelas) pode remover os triggers.
---   REVOKE UPDATE, DELETE, TRUNCATE ON audit_log, xml_arquivos FROM bpo_app;
+--   REVOKE UPDATE, DELETE, TRUNCATE ON audit_log, xml_arquivos, consultas_sefaz FROM bpo_app;
+
+-- Fase 3: histórico de consultas à SEFAZ (evidência da situação fiscal).
+DROP TRIGGER IF EXISTS trg_consultas_sefaz_imutavel ON consultas_sefaz;
+CREATE TRIGGER trg_consultas_sefaz_imutavel
+    BEFORE UPDATE OR DELETE ON consultas_sefaz
+    FOR EACH ROW EXECUTE FUNCTION bpo_bloquear_alteracao();

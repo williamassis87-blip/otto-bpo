@@ -19,7 +19,7 @@ def test_api_importa_lista_e_detalha(client, restaurante, analista):
     r = client.post("/api/v1/importacao", files=files, headers={"X-CSRF-Token": token})
     assert r.status_code == 200 and r.json()["importados"] == 1
     nota_id = r.json()["arquivos"][0]["nota_id"]
-    lista = client.get("/api/v1/notas?status=recebida").json()
+    lista = client.get("/api/v1/notas?status=aguardando_restaurante").json()  # já passou pelo BPO Guard
     assert lista["total"] == 1
     d = client.get(f"/api/v1/notas/{nota_id}").json()
     assert d["valores"]["total"] == "287.70" and len(d["itens"]) == 2

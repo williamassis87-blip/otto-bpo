@@ -88,6 +88,31 @@ class NivelRisco(str, enum.Enum):
     CRITICO = "critico"
 
 
+ORDEM_RISCO = [NivelRisco.BAIXO, NivelRisco.MEDIO, NivelRisco.ALTO, NivelRisco.CRITICO]
+NIVEIS_QUARENTENA = {NivelRisco.ALTO, NivelRisco.CRITICO}
+
+
+class SituacaoSefaz(str, enum.Enum):
+    """Situação atual da nota na SEFAZ, obtida por consulta oficial (NFeConsultaProtocolo4)."""
+
+    NAO_VERIFICADA = "nao_verificada"  # sem certificado/consulta ainda não feita
+    AUTORIZADA = "autorizada"
+    CANCELADA = "cancelada"
+    DENEGADA = "denegada"
+    INEXISTENTE = "inexistente"  # SEFAZ informa que a chave não consta na base
+    ERRO = "erro"  # falha técnica na consulta (tentar de novo)
+
+
+SITUACAO_SEFAZ_LABEL = {
+    SituacaoSefaz.NAO_VERIFICADA: "Não verificada",
+    SituacaoSefaz.AUTORIZADA: "Autorizada",
+    SituacaoSefaz.CANCELADA: "Cancelada",
+    SituacaoSefaz.DENEGADA: "Denegada",
+    SituacaoSefaz.INEXISTENTE: "Não consta na SEFAZ",
+    SituacaoSefaz.ERRO: "Falha na consulta",
+}
+
+
 class Restaurante(Base):
     __tablename__ = "restaurantes"
 
@@ -197,6 +222,22 @@ class NotaFiscal(Base):
         Enum(StatusNota, native_enum=False, length=30), default=StatusNota.RECEBIDA, index=True
     )
     nivel_risco: Mapped[NivelRisco | None] = mapped_column(Enum(NivelRisco, native_enum=False, length=10))
+
+    # BPO Guard (Fase 3)
+    analisada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sefaz_situacao: Mapped[SituacaoSefaz] = mapped_column(
+        Enum(SituacaoSefaz, native_enum=False, length=20), default=SituacaoSefaz.NAO_VERIFICADA,
+        server_default="NAO_VERIFICADA",
+    )
+    sefaz_cstat: Mapped[str | None] = mapped_column(String(5))
+    sefaz_motivo: Mapped[str | None] = mapped_column(String(300))
+    sefaz_consultada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Quem liberou a nota da quarentena. Na Fase 4, quem liberou não pode aprovar a etapa 2.
+    quarentena_liberada_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    quarentena_liberada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    bloqueada_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    bloqueada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    motivo_bloqueio: Mapped[str | None] = mapped_column(Text)
     origem: Mapped[OrigemImportacao] = mapped_column(Enum(OrigemImportacao, native_enum=False, length=20))
     importado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     importado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, index=True)
@@ -208,10 +249,23 @@ class NotaFiscal(Base):
         back_populates="nota", cascade="all, delete-orphan", order_by="NotaItem.numero_item"
     )
     ocorrencias: Mapped[list[Ocorrencia]] = relationship(back_populates="nota", order_by="Ocorrencia.id")
+    consultas_sefaz: Mapped[list[ConsultaSefaz]] = relationship(
+        back_populates="nota", order_by="ConsultaSefaz.id.desc()"
+    )
+    quarentena_liberada_por: Mapped[Usuario | None] = relationship(foreign_keys=[quarentena_liberada_por_id])
+    bloqueada_por: Mapped[Usuario | None] = relationship(foreign_keys=[bloqueada_por_id])
 
     @property
     def status_label(self) -> str:
         return STATUS_LABEL.get(self.status, self.status.value)
+
+    @property
+    def sefaz_label(self) -> str:
+        return SITUACAO_SEFAZ_LABEL.get(self.sefaz_situacao, str(self.sefaz_situacao))
+
+    @property
+    def ocorrencias_pendentes(self) -> list[Ocorrencia]:
+        return [o for o in self.ocorrencias if not o.resolvida]
 
 
 class NotaItem(Base):
@@ -248,12 +302,45 @@ class Ocorrencia(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     nota_id: Mapped[int] = mapped_column(ForeignKey("notas_fiscais.id"), index=True)
     codigo: Mapped[str] = mapped_column(String(50), index=True)
+    # Identifica o achado dentro do código (ex.: "item:3", "preco:COD01"), para que
+    # a reanálise não duplique ocorrências. Vazio = uma ocorrência por código.
+    referencia: Mapped[str | None] = mapped_column(String(80))
     descricao: Mapped[str] = mapped_column(Text)
     nivel: Mapped[NivelRisco] = mapped_column(Enum(NivelRisco, native_enum=False, length=10))
     resolvida: Mapped[bool] = mapped_column(Boolean, default=False)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    # Resolução (Fase 3): sempre com justificativa e auditada. `superada` = resolvida
+    # pelo próprio BPO Guard porque a condição deixou de existir numa reanálise
+    # (ex.: fornecedor homologado depois); nesse caso resolvida_por_id fica vazio.
+    resolvida_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    resolvida_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    justificativa: Mapped[str | None] = mapped_column(Text)
+    superada: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
     nota: Mapped[NotaFiscal] = relationship(back_populates="ocorrencias")
+    resolvida_por: Mapped[Usuario | None] = relationship()
+
+
+class ConsultaSefaz(Base):
+    """Histórico de consultas à SEFAZ (somente inclusão, protegido por trigger no PostgreSQL)."""
+
+    __tablename__ = "consultas_sefaz"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    nota_id: Mapped[int] = mapped_column(ForeignKey("notas_fiscais.id"), index=True)
+    chave_acesso: Mapped[str] = mapped_column(String(44))
+    consultado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))  # vazio = rotina automática
+    provedor: Mapped[str] = mapped_column(String(60))  # ex.: "SEFAZ SP (produção)"
+    situacao: Mapped[SituacaoSefaz] = mapped_column(Enum(SituacaoSefaz, native_enum=False, length=20))
+    cstat: Mapped[str | None] = mapped_column(String(5))
+    motivo: Mapped[str | None] = mapped_column(String(300))
+    protocolo: Mapped[str | None] = mapped_column(String(20))
+    eventos: Mapped[str | None] = mapped_column(Text)  # JSON: [{tipo, descricao, cstat, protocolo, data}]
+    resposta_xml: Mapped[str | None] = mapped_column(Text)  # retorno bruto da SEFAZ, como evidência
+    erro: Mapped[str | None] = mapped_column(Text)
+
+    nota: Mapped[NotaFiscal] = relationship(back_populates="consultas_sefaz")
 
 
 class LoteImportacao(Base):

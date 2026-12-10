@@ -1,8 +1,10 @@
 """Pipeline único de importação, usado por todos os canais (upload, pasta, e-mail, API).
 
-Nenhuma etapa daqui lança nota no Asura. A nota entra como RECEBIDA (ou
-QUARENTENA, quando já há irregularidade estrutural) e segue o fluxo de
-validação e dupla aprovação das fases seguintes.
+Nenhuma etapa daqui lança nota no Asura. Cada nota importada passa na hora
+pelo BPO Guard (app/guard): vai para QUARENTENA se houver risco alto/crítico,
+ou para AGUARDANDO_RESTAURANTE. A consulta à SEFAZ não é feita aqui (para a
+importação não depender da rede): ela roda depois, por `app.cli consultar-sefaz`
+ou pelo botão na tela da nota, e reanalisa a nota.
 """
 from __future__ import annotations
 
@@ -16,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, guard
 from app.config import settings
 from app.models import (
     ArquivoRecebido,
@@ -25,7 +27,6 @@ from app.models import (
     NivelRisco,
     NotaFiscal,
     NotaItem,
-    Ocorrencia,
     OrigemImportacao,
     Restaurante,
     ResultadoImportacao,
@@ -34,9 +35,6 @@ from app.models import (
     XmlArquivo,
 )
 from app.nfe.parser import DadosNFe, XmlInvalido, ler_xml
-
-CSTAT_AUTORIZADA = {"100", "150"}  # 150 = autorizada fora de prazo
-
 
 class ArquivoRecusado(Exception):
     pass
@@ -110,15 +108,9 @@ def expandir_arquivos(nome: str, conteudo: bytes) -> list[tuple[str, bytes]]:
     return saida
 
 
-def _ocorrencia(db: Session, nota: NotaFiscal, codigo: str, descricao: str, nivel: NivelRisco) -> None:
-    db.add(Ocorrencia(nota=nota, codigo=codigo, descricao=descricao, nivel=nivel))
-
-
-_ORDEM_RISCO = [NivelRisco.BAIXO, NivelRisco.MEDIO, NivelRisco.ALTO, NivelRisco.CRITICO]
-
-
 def _registrar_nota(
-    db: Session, dados: DadosNFe, xml: XmlArquivo, origem: OrigemImportacao, usuario: Usuario | None
+    db: Session, dados: DadosNFe, xml: XmlArquivo, origem: OrigemImportacao, usuario: Usuario | None,
+    ip: str | None = None,
 ) -> NotaFiscal:
     restaurante = None
     if dados.destinatario_cnpj:
@@ -129,8 +121,7 @@ def _registrar_nota(
     fornecedor = db.execute(
         select(Fornecedor).where(Fornecedor.cnpj == dados.emitente_cnpj)
     ).scalar_one_or_none()
-    fornecedor_novo = fornecedor is None
-    if fornecedor_novo:
+    if fornecedor is None:
         fornecedor = Fornecedor(
             cnpj=dados.emitente_cnpj,
             razao_social=dados.emitente_razao_social[:200],
@@ -197,44 +188,8 @@ def _registrar_nota(
         )
     db.add(nota)
 
-    # Validações estruturais feitas já na importação. O motor completo do
-    # BPO Guard (SEFAZ, histórico, valores) entra na Fase 3.
-    quarentena = False
-    if restaurante is None:
-        quarentena = True
-        motivo = (
-            f"CNPJ destinatário {dados.destinatario_cnpj} não pertence a nenhum restaurante ativo."
-            if dados.destinatario_cnpj
-            else "Nota sem destinatário identificado."
-        )
-        _ocorrencia(db, nota, "DESTINATARIO_DESCONHECIDO", motivo, NivelRisco.CRITICO)
-    for problema in dados.inconsistencias_chave:
-        quarentena = True
-        _ocorrencia(db, nota, "CHAVE_INCONSISTENTE", problema, NivelRisco.CRITICO)
-    if dados.protocolo_cstat is None:
-        _ocorrencia(
-            db, nota, "SEM_PROTOCOLO",
-            "XML sem protocolo de autorização (nfeProc). Exige consulta à SEFAZ.", NivelRisco.ALTO,
-        )
-        quarentena = True
-    elif dados.protocolo_cstat not in CSTAT_AUTORIZADA:
-        quarentena = True
-        _ocorrencia(
-            db, nota, "PROTOCOLO_NAO_AUTORIZADO",
-            f"Protocolo com cStat {dados.protocolo_cstat} (esperado 100 ou 150).", NivelRisco.CRITICO,
-        )
-    if fornecedor_novo or not fornecedor.homologado:
-        _ocorrencia(
-            db, nota, "FORNECEDOR_NAO_HOMOLOGADO",
-            f"Fornecedor {dados.emitente_razao_social} ({dados.emitente_cnpj}) ainda não homologado pelo BPO.",
-            NivelRisco.MEDIO,
-        )
-
     db.flush()
-    niveis = [o.nivel for o in nota.ocorrencias] or [NivelRisco.BAIXO]
-    nota.nivel_risco = max(niveis, key=_ORDEM_RISCO.index)
-    if quarentena:
-        nota.status = StatusNota.QUARENTENA
+    guard.analisar(db, nota, usuario, motivo="importacao", dados=dados, ip=ip)
     return nota
 
 
@@ -299,14 +254,14 @@ def importar_arquivo(
     ).scalar_one_or_none()
     if existente:
         # Mesma chave com conteúdo diferente: possível adulteração do XML.
-        _ocorrencia(
-            db, existente, "XML_DIVERGENTE_MESMA_CHAVE",
+        guard.adicionar_ocorrencia(db, existente, guard.Achado(
+            "XML_DIVERGENTE_MESMA_CHAVE",
             f"Recebido outro XML com a mesma chave e conteúdo diferente (arquivo {nome}, hash {digest[:12]}…).",
-            NivelRisco.CRITICO,
-        )
-        if existente.status not in (StatusNota.LANCADA,):
-            existente.status = StatusNota.QUARENTENA
-            existente.nivel_risco = NivelRisco.CRITICO
+            NivelRisco.CRITICO, referencia=f"sha256:{digest}",
+        ))
+        db.flush()
+        db.refresh(existente, ["ocorrencias"])
+        guard.reclassificar(existente)  # volta para quarentena (exceto bloqueada/lançada)
         return registrar(
             ResultadoArquivo(
                 nome, ResultadoImportacao.DUPLICADO,
@@ -319,7 +274,7 @@ def importar_arquivo(
     try:
         xml = XmlArquivo(sha256=digest, tamanho_bytes=len(conteudo), conteudo=conteudo)
         db.add(xml)
-        nota = _registrar_nota(db, dados, xml, origem, usuario)
+        nota = _registrar_nota(db, dados, xml, origem, usuario, ip)
         savepoint.commit()
     except IntegrityError:
         savepoint.rollback()
@@ -328,7 +283,8 @@ def importar_arquivo(
                              chave=dados.chave_acesso)
         )
 
-    msg = "Importada" if nota.status == StatusNota.RECEBIDA else "Importada e enviada para quarentena"
+    msg = ("Importada e enviada para quarentena (BPO Guard)" if nota.status == StatusNota.QUARENTENA
+           else "Importada: aguardando confirmação do restaurante")
     return registrar(ResultadoArquivo(nome, ResultadoImportacao.IMPORTADO, msg, nota.id, dados.chave_acesso))
 
 

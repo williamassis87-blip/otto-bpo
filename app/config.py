@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from decimal import Decimal
 from pathlib import Path
 
 
@@ -58,6 +59,33 @@ class Settings:
     imap_user: str = field(default_factory=lambda: os.getenv("IMAP_USER", ""))
     imap_password: str = field(default_factory=lambda: os.getenv("IMAP_PASSWORD", ""))
     imap_folder: str = field(default_factory=lambda: os.getenv("IMAP_FOLDER", "INBOX"))
+
+    # BPO Guard (Fase 3) — limites das regras
+    guard_tolerancia: Decimal = field(default_factory=lambda: Decimal(os.getenv("GUARD_TOLERANCIA", "0.01")))
+    guard_dias_emissao_antiga: int = field(default_factory=lambda: int(os.getenv("GUARD_DIAS_EMISSAO_ANTIGA", "60")))
+    guard_horas_emissao_futura: int = field(default_factory=lambda: int(os.getenv("GUARD_HORAS_EMISSAO_FUTURA", "2")))
+    guard_historico_minimo: int = field(default_factory=lambda: int(os.getenv("GUARD_HISTORICO_MINIMO", "3")))
+    guard_historico_maximo: int = field(default_factory=lambda: int(os.getenv("GUARD_HISTORICO_MAXIMO", "20")))
+    guard_preco_alerta: Decimal = field(default_factory=lambda: Decimal(os.getenv("GUARD_PRECO_ALERTA", "0.25")))
+    guard_preco_alto: Decimal = field(default_factory=lambda: Decimal(os.getenv("GUARD_PRECO_ALTO", "0.50")))
+    guard_quantidade_fator: Decimal = field(default_factory=lambda: Decimal(os.getenv("GUARD_QUANTIDADE_FATOR", "3")))
+    guard_quantidade_fator_alto: Decimal = field(
+        default_factory=lambda: Decimal(os.getenv("GUARD_QUANTIDADE_FATOR_ALTO", "5"))
+    )
+
+    # Consulta oficial à SEFAZ (NFeConsultaProtocolo4) com certificado A1 do BPO.
+    # Sem SEFAZ_CERT_PEM/SEFAZ_KEY_PEM a consulta fica desativada e as notas
+    # ficam com situação "não verificada" (não podem ser aprovadas na Fase 4).
+    sefaz_ambiente: str = field(default_factory=lambda: os.getenv("SEFAZ_AMBIENTE", "1"))  # 1 produção, 2 homologação
+    sefaz_cert_pem: str = field(default_factory=lambda: os.getenv("SEFAZ_CERT_PEM", ""))
+    sefaz_key_pem: str = field(default_factory=lambda: os.getenv("SEFAZ_KEY_PEM", ""))
+    sefaz_key_senha: str = field(default_factory=lambda: os.getenv("SEFAZ_KEY_SENHA", ""))
+    sefaz_ca_bundle: str = field(default_factory=lambda: os.getenv("SEFAZ_CA_BUNDLE", ""))
+    sefaz_timeout: int = field(default_factory=lambda: int(os.getenv("SEFAZ_TIMEOUT", "20")))
+
+    @property
+    def sefaz_configurada(self) -> bool:
+        return bool(self.sefaz_cert_pem and self.sefaz_key_pem)
 
 
 settings = Settings()

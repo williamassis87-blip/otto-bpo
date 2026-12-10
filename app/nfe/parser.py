@@ -43,6 +43,9 @@ class ItemNFe:
     valor_ipi: Decimal = Decimal("0")
     valor_pis: Decimal = Decimal("0")
     valor_cofins: Decimal = Decimal("0")
+    valor_seguro: Decimal = Decimal("0")
+    valor_outros: Decimal = Decimal("0")
+    ind_total: bool = True  # indTot=1: o vProd do item compõe o vProd da nota
 
 
 @dataclass
@@ -78,6 +81,14 @@ class DadosNFe:
     chave_consistente: bool
     inconsistencias_chave: list[str] = field(default_factory=list)
     itens: list[ItemNFe] = field(default_factory=list)
+    # Campos usados pelo BPO Guard (Fase 3)
+    ambiente: str | None = None  # tpAmb: 1 = produção, 2 = homologação (sem valor fiscal)
+    finalidade: str | None = None  # finNFe: 1 normal, 2 complementar, 3 ajuste, 4 devolução
+    valor_ii: Decimal = Decimal("0")
+    valor_fcp_st: Decimal = Decimal("0")
+    valor_ipi_devol: Decimal = Decimal("0")
+    valor_icms_deson: Decimal = Decimal("0")
+    ind_deduz_deson: bool = False  # indDeduzDeson=1: vICMSDeson é abatido do vNF (NT 2023.004)
 
 
 def _parser() -> etree.XMLParser:
@@ -214,6 +225,12 @@ def ler_xml(conteudo: bytes, max_bytes: int = 5 * 1024 * 1024) -> DadosNFe:
         cuf = _txt(ide, "n:cUF")
         if cuf and comp.cuf != cuf:
             inconsistencias.append(f"UF na chave ({comp.cuf}) difere do XML ({cuf}).")
+        emissao = _data(_txt(ide, "n:dhEmi") or _txt(ide, "n:dEmi"))
+        if emissao and comp.aamm != emissao.strftime("%y%m"):
+            inconsistencias.append(
+                f"Ano/mês na chave ({comp.aamm[2:]}/{comp.aamm[:2]}) difere da data de emissão "
+                f"({emissao.strftime('%m/%y')})."
+            )
     except ValueError as exc:
         inconsistencias.append(str(exc))
     if prot is not None:
@@ -246,6 +263,9 @@ def ler_xml(conteudo: bytes, max_bytes: int = 5 * 1024 * 1024) -> DadosNFe:
                 valor_ipi=_soma_impostos(imposto, "IPI", "vIPI"),
                 valor_pis=_soma_impostos(imposto, "PIS", "vPIS"),
                 valor_cofins=_soma_impostos(imposto, "COFINS", "vCOFINS"),
+                valor_seguro=_dec(prod, "n:vSeg"),
+                valor_outros=_dec(prod, "n:vOutro"),
+                ind_total=_txt(prod, "n:indTot") != "0",
             )
         )
     if not itens:
@@ -283,4 +303,11 @@ def ler_xml(conteudo: bytes, max_bytes: int = 5 * 1024 * 1024) -> DadosNFe:
         chave_consistente=not inconsistencias,
         inconsistencias_chave=inconsistencias,
         itens=itens,
+        ambiente=_txt(ide, "n:tpAmb"),
+        finalidade=_txt(ide, "n:finNFe"),
+        valor_ii=_dec(tot, "n:vII"),
+        valor_fcp_st=_dec(tot, "n:vFCPST"),
+        valor_ipi_devol=_dec(tot, "n:vIPIDevol"),
+        valor_icms_deson=_dec(tot, "n:vICMSDeson"),
+        ind_deduz_deson=_txt(tot, "n:indDeduzDeson") == "1",
     )

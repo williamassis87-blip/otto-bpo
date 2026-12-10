@@ -19,7 +19,8 @@ def test_importa_e_identifica_restaurante(db, restaurante, analista):
     assert r.importados == 1 and r.erros == 0
     nota = db.get(NotaFiscal, r.arquivos[0].nota_id)
     assert nota.restaurante_id == restaurante.id
-    assert nota.status == StatusNota.RECEBIDA
+    # passou pelo BPO Guard: sem risco alto, segue para confirmação do restaurante
+    assert nota.status == StatusNota.AGUARDANDO_RESTAURANTE
     assert len(nota.itens) == 2
     # XML original guardado byte a byte
     assert nota.xml.conteudo == nfe_xml()
