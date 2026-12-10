@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block cabecalho %}Restaurantes{% endblock %}
-{% block subtitulo %}O restaurante de cada nota é identificado pelo CNPJ do destinatário.{% endblock %}
+{% block cabecalho %}Empresas{% endblock %}
+{% block subtitulo %}A empresa de cada nota é identificada pelo CNPJ do destinatário.{% endblock %}
 {% block conteudo %}
 {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
 {% if usuario.perfil == Perfil.ADMIN %}
 <section class="painel">
-  <h2>{{ icone('plus') }}Cadastrar restaurante</h2>
+  <h2>{{ icone('plus') }}Cadastrar empresa</h2>
   <form class="form-linha" method="post" action="/restaurantes">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input name="cnpj" placeholder="CNPJ" required aria-label="CNPJ">
@@ -17,13 +17,13 @@
 {% endif %}
 <section class="painel">
   {% if linhas %}
-  <div class="tabela-rolagem"><table><thead><tr><th>Restaurante</th><th>CNPJ</th><th class="num">Notas</th><th class="num">Valor</th></tr></thead><tbody>
+  <div class="tabela-rolagem"><table><thead><tr><th>Empresa</th><th>CNPJ</th><th class="num">Notas</th><th class="num">Valor</th></tr></thead><tbody>
   {% for r, qtd, valor in linhas %}
     <tr><td><a href="/notas?restaurante_id={{ r.id }}"><strong>{{ r.nome }}</strong></a><br><small>{{ r.razao_social }}</small></td><td>{{ r.cnpj|documento }}</td><td class="num">{{ qtd }}</td><td class="num">{{ valor|moeda }}</td></tr>
   {% endfor %}
   </tbody></table></div>
   {% else %}
-  <div class="estado-vazio"><span class="icone-vazio">{{ icone('store', 'g') }}</span><h3>Nenhum restaurante cadastrado</h3><p>Cadastre o CNPJ de cada restaurante atendido para que as notas sejam identificadas automaticamente.</p></div>
+  <div class="estado-vazio"><span class="icone-vazio">{{ icone('building-2', 'g') }}</span><h3>Nenhuma empresa cadastrada</h3><p>Cadastre o CNPJ de cada empresa atendida para que as notas sejam identificadas automaticamente.</p></div>
   {% endif %}
 </section>
 {% endblock %}

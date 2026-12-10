@@ -8,7 +8,7 @@
 <form class="filtros" method="get" action="/notinhas">
   <select name="status" aria-label="Status">
     <option value="">Todas ({{ contagem.values()|sum }})</option>
-    {% for s in StatusDocumentoCompra %}<option value="{{ s.value }}" {{ 'selected' if status == s.value }}>{{ s.value|replace('_', ' ')|capitalize }} ({{ contagem.get(s, 0) }})</option>{% endfor %}
+    {% for s in StatusDocumentoCompra %}<option value="{{ s.value }}" {{ 'selected' if status == s.value }}>{{ STATUS_DOCUMENTO_LABEL[s] }} ({{ contagem.get(s, 0) }})</option>{% endfor %}
   </select>
   <button class="btn">{{ icone('filter', 'p') }}Filtrar</button>
 </form>
@@ -16,7 +16,7 @@
   <p class="contagem">{{ total }} notinha(s)</p>
   {% if docs %}
   <div class="tabela-rolagem">
-  <table><thead><tr><th>Notinha</th><th>Recebida</th><th>Restaurante</th><th>Estabelecimento</th><th>Tipo</th><th class="num">Itens</th><th class="num">Total</th><th>Valores</th><th>Status</th></tr></thead><tbody>
+  <table><thead><tr><th>Notinha</th><th>Recebida</th><th>Empresa</th><th>Estabelecimento</th><th>Tipo</th><th class="num">Itens</th><th class="num">Total</th><th>Valores</th><th>Status</th></tr></thead><tbody>
   {% for d in docs %}
     <tr><td><a href="/notinhas/{{ d.id }}"><strong>#{{ d.id }}</strong></a></td><td>{{ d.criado_em|data_hora }}</td><td>{{ d.restaurante.nome }}</td>
       <td>{{ d.estabelecimento or '—' }}<br><small>{{ d.cnpj_emitente|documento }}</small></td>

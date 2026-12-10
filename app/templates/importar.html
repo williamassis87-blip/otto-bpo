@@ -13,7 +13,7 @@
 {% endmacro %}
 
 {% macro restaurante_select() %}
-<label>Restaurante
+<label>Empresa
   <select name="restaurante_id" required>
     {% for r in restaurantes %}<option value="{{ r.id }}">{{ r.nome }} — {{ r.cnpj|documento }}</option>{% endfor %}
   </select></label>
@@ -40,7 +40,7 @@
         </label>
         {{ progresso('Lendo e conferindo as notas (BPO Guard)…') }}
         <button class="btn primario">{{ icone('upload') }}Importar XML</button>
-        <p class="nota-info">Cada nota é lida e analisada pelo BPO Guard na hora. Nenhuma nota é lançada no Asura sem a confirmação do restaurante, a validação fiscal e a aprovação do BPO.</p>
+        <p class="nota-info">Cada nota é lida e analisada pelo BPO Guard na hora. Nenhuma nota é lançada no Asura sem a confirmação da empresa, a validação fiscal e a aprovação do BPO.</p>
       </form>
     </section>
     {% endif %}
@@ -100,7 +100,7 @@
         <li><strong>Envie</strong>Arraste os arquivos ou tire a foto pelo celular.</li>
         <li><strong>O agente lê e confere</strong>Leitura, valores, situação fiscal, duplicidade e produtos.</li>
         <li><strong>Você trata só as exceções</strong>O que estiver correto segue sozinho.</li>
-        <li><strong>Duas aprovações</strong>Restaurante confirma, BPO aprova — pessoas diferentes.</li>
+        <li><strong>Duas aprovações</strong>Empresa confirma, BPO aprova — pessoas diferentes.</li>
         <li><strong>Entrada no Asura</strong>Feita pelo agente depois das aprovações.</li>
       </ol>
     </section>

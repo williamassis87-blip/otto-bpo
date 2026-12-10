@@ -1,9 +1,9 @@
 {% set det = '/relatorios/detalhe?' %}
 {% set g = d.grupos %}
-<p class="nota-info nota-topo">{{ icone('info', 'p') }}<span>Fotografia de <b>agora</b>: todos os documentos ainda abertos, de qualquer data, com os filtros de restaurante e operador. O período não se aplica a esta aba.</span></p>
+<p class="nota-info nota-topo">{{ icone('info', 'p') }}<span>Fotografia de <b>agora</b>: todos os documentos ainda abertos, de qualquer data, com os filtros de empresa e operador. O período não se aplica a esta aba.</span></p>
 <section class="cards kpis">
   {{ r.card('Pendências internas do BPO', g.bpo.qtd, g.bpo.atrasados ~ ' atrasada(s)', det ~ filtro.qs(ind='pendencias.grupo:bpo'), 'perigo' if g.bpo.atrasados else 'alerta-card') }}
-  {{ r.card('Pendências do restaurante', g.restaurante.qtd, g.restaurante.atrasados ~ ' atrasada(s) · confirmação da compra', det ~ filtro.qs(ind='pendencias.grupo:restaurante'), 'perigo' if g.restaurante.atrasados else 'alerta-card') }}
+  {{ r.card('Pendências da empresa', g.restaurante.qtd, g.restaurante.atrasados ~ ' atrasada(s) · confirmação da compra', det ~ filtro.qs(ind='pendencias.grupo:restaurante'), 'perigo' if g.restaurante.atrasados else 'alerta-card') }}
   {{ r.card('Fila do agente', g.agente.qtd, 'aguardando processamento automático', det ~ filtro.qs(ind='pendencias.grupo:agente')) }}
   {{ r.card('Com erro', d.erros, 'leitura ou lançamento no Asura', det ~ filtro.qs(ind='pendencias.erros'), 'perigo' if d.erros else 'ok') }}
   {{ r.card('Atrasados', d.total_atrasados, 'acima do prazo da etapa', det ~ filtro.qs(ind='pendencias.atrasados'), 'perigo' if d.total_atrasados else 'ok') }}
@@ -16,7 +16,7 @@
     <tbody>
     {% for e in d.etapas %}
       <tr><td>{% if e.qtd %}<a href="{{ det ~ filtro.qs(ind='pendencias.etapa:' ~ e.etapa) }}">{{ e.rotulo }}</a>{% else %}{{ e.rotulo }}{% endif %}</td>
-        <td><span class="selo {{ {'bpo': 'medio', 'restaurante': 'alto', 'agente': 'baixo'}[e.responsavel] }}">{{ {'bpo': 'BPO', 'restaurante': 'Restaurante', 'agente': 'Agente'}[e.responsavel] }}</span></td>
+        <td><span class="selo {{ {'bpo': 'medio', 'restaurante': 'alto', 'agente': 'baixo'}[e.responsavel] }}">{{ {'bpo': 'BPO', 'restaurante': 'Empresa', 'agente': 'Agente'}[e.responsavel] }}</span></td>
         <td class="num">{{ e.qtd }}</td><td class="num">{{ r.horas(e.media_h) }}</td><td class="num">{{ r.horas(e.max_h) }}</td>
         <td class="num">{{ (e.prazo_h|numero(1) ~ ' h') if e.prazo_h is not none else '—' }}</td>
         <td class="num">{% if e.atrasados %}<a class="texto-perigo" href="{{ det ~ filtro.qs(ind='pendencias.atraso:' ~ e.etapa) }}">{{ e.atrasados }}</a>{% else %}<span class="zero">0</span>{% endif %}</td>
@@ -44,7 +44,7 @@
 </section>
 
 <details class="painel definicoes"><summary>Como calculamos</summary><ul>
-  <li>Pendências do <b>restaurante</b> (confirmação da compra) e pendências <b>internas do BPO</b> (conferência, erro, aprovação, liberação/entrada no Asura) são separadas. A fila do agente é trabalho automático.</li>
+  <li>Pendências da <b>empresa</b> (confirmação da compra) e pendências <b>internas do BPO</b> (conferência, erro, aprovação, liberação/entrada no Asura) são separadas. A fila do agente é trabalho automático.</li>
   <li><b>Permanência</b>: tempo desde o último marco registrado da etapa (NF-e: importação, análise do BPO Guard ou liberação da quarentena; notinha: leitura, envio para confirmação, confirmação ou aprovação; erro de lançamento: última tentativa).</li>
   <li><b>Atrasado</b>: parado na etapa há mais tempo que o prazo configurado pela administração.</li>
 </ul></details>

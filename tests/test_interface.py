@@ -35,7 +35,7 @@ def test_menu_agrupado_com_icones(client, admin):
     for grupo in ("OPERAÇÃO", "CADASTROS", "GESTÃO"):
         assert f'<div class="menu-grupo-titulo">{grupo}</div>' in html
     for rotulo in ("Dashboard", "Importar documentos", "Fila de processamento", "Conferência", "Aprovações",
-                   "Restaurantes", "Fornecedores", "Produtos", "Produtividade", "Relatórios", "Auditoria",
+                   "Empresas", "Fornecedores", "Produtos", "Produtividade", "Relatórios", "Auditoria",
                    "Configurações"):
         assert f"<span>{rotulo}</span>" in html, rotulo
     assert '/static/icones.svg#i-layout-dashboard' in html

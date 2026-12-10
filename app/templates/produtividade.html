@@ -34,7 +34,7 @@
       <tr><td>Exceções (quarentena)</td><td class="num"><a href="/conferencia">{{ m.pendencias.quarentena }}</a></td><td><span class="selo critico">pessoa</span></td></tr>
       <tr><td>Notinhas ilegíveis, com diferença de valor ou produto sem vínculo</td><td class="num"><a href="/notinhas?status=em_conferencia">{{ m.pendencias.notinhas_com_excecao }}</a></td><td><span class="selo critico">pessoa</span></td></tr>
       <tr><td>Lançamentos rejeitados ou incertos no Asura</td><td class="num">{{ m.pendencias.lancamentos_com_problema }}</td><td><span class="selo critico">pessoa</span></td></tr>
-      <tr><td>Aguardando confirmação do restaurante</td><td class="num"><a href="/notas?status=aguardando_restaurante">{{ m.pendencias.aguardando_restaurante }}</a></td><td><span class="selo medio">aprovação obrigatória</span></td></tr>
+      <tr><td>Aguardando confirmação da empresa</td><td class="num"><a href="/notas?status=aguardando_restaurante">{{ m.pendencias.aguardando_restaurante }}</a></td><td><span class="selo medio">aprovação obrigatória</span></td></tr>
       <tr><td>Aguardando aprovação do BPO</td><td class="num"><a href="/notas?status=aguardando_bpo">{{ m.pendencias.aguardando_bpo }}</a></td><td><span class="selo medio">aprovação obrigatória</span></td></tr>
       <tr><td>Na fila do agente (análise ou entrada no Asura)</td><td class="num">{{ m.pendencias.na_fila_do_agente }}</td><td><span class="selo baixo">automático</span></td></tr>
     </tbody></table>
@@ -99,7 +99,7 @@
 <details class="painel definicoes"><summary>Como cada indicador é calculado</summary>
   <ul>
     <li><strong>Notas por hora</strong>: notas recebidas e processadas pelo agente (leitura + BPO Guard) no período ÷ horas do período. Capacidade = 3.600.000 ms ÷ tempo médio de trabalho automático por nota, por agente (não inclui espera por SEFAZ/Asura além do tempo medido).</li>
-    <li><strong>Sem intervenção</strong>: notas em que nenhuma pessoa tratou exceção e que não estão esperando uma (quarentena, lançamento rejeitado ou incerto). Confirmação do restaurante e aprovação do BPO são obrigatórias por regra e não contam.</li>
+    <li><strong>Sem intervenção</strong>: notas em que nenhuma pessoa tratou exceção e que não estão esperando uma (quarentena, lançamento rejeitado ou incerto). Confirmação da empresa e aprovação do BPO são obrigatórias por regra e não contam.</li>
     <li><strong>Tempo médio</strong>: trabalho automático do agente por nota. O ciclo completo (recepção → lançada ou bloqueada) inclui a espera pelas pessoas.</li>
     <li><strong>Erros</strong>: arquivos ilegíveis + falhas técnicas + lançamentos rejeitados/incertos + erros de decisão, sobre os arquivos recebidos no período.</li>
     <li><strong>Pendentes de intervenção</strong>: situação agora — notas em quarentena e lançamentos rejeitados ou incertos.</li>

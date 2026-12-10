@@ -6,7 +6,7 @@
   {{ r.card('Documentos conferidos', c.conferidos, 'quarentena, correção, vínculo, envio para confirmação', det ~ filtro.qs(ind='equipe.conferidos')) }}
   {{ r.card('Aprovações do BPO', c.aprovacoes, 'etapa 2', det ~ filtro.qs(ind='equipe.aprovacoes'), 'ok') }}
   {{ r.card('Tempo médio de conferência', r.horas(c.t_conferencia_h), 'da chegada na fila até a decisão') }}
-  {{ r.card('Tempo médio de aprovação', r.horas(c.t_aprovacao_h), 'da confirmação do restaurante até a aprovação do BPO') }}
+  {{ r.card('Tempo médio de aprovação', r.horas(c.t_aprovacao_h), 'da confirmação da empresa até a aprovação do BPO') }}
 </section>
 
 <section class="grade-2 grade-rel">
@@ -24,7 +24,7 @@
   <h2>Produtividade por operador</h2>
   {% if d.linhas %}
   <div class="tabela-rolagem"><table>
-    <thead><tr><th>Operador</th><th class="num">Tratados</th><th class="num">Conferidos</th><th class="num" title="Aprovações do BPO (etapa 2)">Aprovações</th><th class="num" title="Confirmações do restaurante (etapa 1)">Confirmações</th><th class="num" title="Recusas e bloqueios">Recusas</th><th class="num" title="Documentos importados ou notinhas enviadas">Importados</th><th class="num" title="Tempo médio de conferência">Conferência</th><th class="num" title="Tempo médio de aprovação">Aprovação</th><th class="num">Participação</th></tr></thead>
+    <thead><tr><th>Operador</th><th class="num">Tratados</th><th class="num">Conferidos</th><th class="num" title="Aprovações do BPO (etapa 2)">Aprovações</th><th class="num" title="Confirmações da empresa (etapa 1)">Confirmações</th><th class="num" title="Recusas e bloqueios">Recusas</th><th class="num" title="Documentos importados ou notinhas enviadas">Importados</th><th class="num" title="Tempo médio de conferência">Conferência</th><th class="num" title="Tempo médio de aprovação">Aprovação</th><th class="num">Participação</th></tr></thead>
     <tbody>
     {% for x in d.linhas %}
       {% set base = 'equipe.op:' ~ x.uid ~ ':' %}
@@ -44,6 +44,6 @@
   <li>Fonte: trilha de auditoria imutável. Cada ação humana sobre uma NF-e ou notinha conta para quem a fez. Downloads e consultas não contam.</li>
   <li><b>Tratados</b>: documentos distintos com qualquer ação da pessoa (exceto o envio da notinha, contado em <b>Importados / enviados</b>).</li>
   <li><b>Conferidos</b>: resolveu ocorrência, liberou/bloqueou quarentena, corrigiu cabeçalho ou itens, vinculou produto, enviou para confirmação, devolveu para conferência ou tratou lançamento.</li>
-  <li><b>Tempo médio de conferência</b>: da análise do agente até a liberação da quarentena (NF-e) ou até o envio para confirmação (notinha). <b>Tempo médio de aprovação</b>: da confirmação do restaurante até a aprovação do BPO. Ambos são tempo decorrido (incluem a espera na fila), não tempo de tela.</li>
+  <li><b>Tempo médio de conferência</b>: da análise do agente até a liberação da quarentena (NF-e) ou até o envio para confirmação (notinha). <b>Tempo médio de aprovação</b>: da confirmação da empresa até a aprovação do BPO. Ambos são tempo decorrido (incluem a espera na fila), não tempo de tela.</li>
   <li>A aprovação das NF-e (XML) ainda não grava aprovador e data (Fase 4); por isso as aprovações e o tempo de aprovação cobrem hoje as notinhas.</li>
 </ul></details>

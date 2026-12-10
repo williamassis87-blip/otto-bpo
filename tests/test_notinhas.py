@@ -309,7 +309,7 @@ def test_telas_do_fluxo(client, db, restaurante, cat, analista, usuario_restaura
     login(client, analista.email)
     t = token_logado(client)
     r = client.post(f"/notinhas/{doc.id}/solicitar-confirmacao", data={"csrf_token": t})
-    assert "Enviada ao restaurante" in r.text
+    assert "Enviada à empresa" in r.text
     client.post("/logout", data={"csrf_token": t})
 
     login(client, usuario_restaurante.email)

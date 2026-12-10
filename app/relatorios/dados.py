@@ -68,7 +68,7 @@ ETAPAS = {
     "aguardando_processamento": "Aguardando processamento",
     "em_conferencia": "Em conferência do BPO",
     "erro": "Com erro",
-    "aguardando_restaurante": "Aguardando confirmação do restaurante",
+    "aguardando_restaurante": "Aguardando confirmação da empresa",
     "aguardando_bpo": "Aguardando aprovação do BPO",
     "aguardando_lancamento": "Aprovado, aguardando entrada no Asura",
     "lancado": "Lançado no Asura",
@@ -188,10 +188,10 @@ def _etapa_nfe(n: NotaFiscal) -> tuple[str, datetime | None, list[tuple[str, str
         pend = sorted({o.codigo for o in n.ocorrencias if not o.resolvida})
         motivos = [(f"oc:{c}", titulo_ocorrencia(c)) for c in pend] or [("quarentena", "Quarentena do BPO Guard")]
         if n.restaurante_id is None and not any(c == "DESTINATARIO_DESCONHECIDO" for c in pend):
-            motivos.append(("sem_restaurante", "Restaurante não identificado"))
+            motivos.append(("sem_restaurante", "Empresa não identificada"))
         return "em_conferencia", _max(n.analisada_em, n.importado_em), motivos
     if s == StatusNota.AGUARDANDO_RESTAURANTE:
-        return "aguardando_restaurante", marco, [("confirmacao_restaurante", "Aguardando confirmação do restaurante")]
+        return "aguardando_restaurante", marco, [("confirmacao_restaurante", "Aguardando confirmação da empresa")]
     if s == StatusNota.AGUARDANDO_BPO:
         return "aguardando_bpo", marco, [("aprovacao_bpo", "Aguardando aprovação do BPO")]
     # APROVADA: aguardando o agente executar a entrada (depende do conector do Asura)
@@ -204,7 +204,7 @@ def _doc_nfe(n: NotaFiscal) -> Doc:
     lanc = n.lancamento
     validas = [o for o in n.ocorrencias if not o.superada]
     codigos = sorted({o.codigo for o in validas})
-    restaurante = n.restaurante.nome if n.restaurante else "Sem restaurante identificado"
+    restaurante = n.restaurante.nome if n.restaurante else "Sem empresa identificada"
     return Doc(
         tipo="nfe", id=n.id, rotulo=f"NF-e {n.numero}/{n.serie}", url=f"/notas/{n.id}",
         restaurante_id=n.restaurante_id, restaurante=restaurante,
@@ -255,7 +255,7 @@ def _etapa_notinha(d: DocumentoCompra, marcos: dict[str, datetime]) -> tuple[str
         return "em_conferencia", _max(d.processado_em, d.criado_em), motivos or [("conferencia", "Conferência do BPO")]
     if s == S.AGUARDANDO_RESTAURANTE:
         return "aguardando_restaurante", _max(marcos.get("notinha.confirmacao_solicitada"), d.processado_em), [
-            ("confirmacao_restaurante", "Aguardando confirmação do restaurante")]
+            ("confirmacao_restaurante", "Aguardando confirmação da empresa")]
     if s == S.AGUARDANDO_BPO:
         return "aguardando_bpo", utc(d.confirmado_em), [("aprovacao_bpo", "Aguardando aprovação do BPO")]
     if s == S.APROVADO:

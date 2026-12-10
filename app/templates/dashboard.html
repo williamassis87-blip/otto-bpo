@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block cabecalho %}Dashboard{% endblock %}
-{% block subtitulo %}{% if p.gestao %}Visão geral da operação: o que o agente resolveu sozinho e o que precisa de você.{% else %}As compras do seu restaurante e o que espera a sua confirmação.{% endif %}{% endblock %}
+{% block subtitulo %}{% if p.gestao %}Visão geral da operação: o que o agente resolveu sozinho e o que precisa de você.{% else %}As compras da sua empresa e o que espera a sua confirmação.{% endif %}{% endblock %}
 {% block acoes %}
   {% if usuario.perfil.value != 'auditor' %}<a class="btn primario" href="{{ '/notinhas/enviar' if usuario.perfil.value == 'restaurante' else '/importar' }}">{{ icone('upload') }}Importar documentos</a>{% endif %}
 {% endblock %}
@@ -24,8 +24,8 @@
   </div>
   {% else %}
   <div class="painel automacao">
-    <h2>{{ icone('store') }}Suas compras</h2>
-    <div class="rotulo">Documentos recebidos para o seu restaurante</div>
+    <h2>{{ icone('building-2') }}Suas compras</h2>
+    <div class="rotulo">Documentos recebidos para a sua empresa</div>
     <div class="grande">{{ e.recebidos }}</div>
     <p>{{ e.lancadas }} já lançado(s) no Asura · {{ e.aguardando_confirmacao }} aguardando a sua confirmação.</p>
   </div>
@@ -52,7 +52,7 @@
 
 <section class="cards quatro">
   <a class="card" href="/notas"><span>Documentos recebidos</span><strong>{{ e.recebidos }}</strong><small>{{ p.d.xml_recebidos }} XML recebidos · {{ p.notinhas_total }} notinha(s)</small>{{ icone('arrow-right', 'p seta') }}</a>
-  <a class="card alerta-card" href="/aprovacoes"><span>Aguardando confirmação</span><strong>{{ e.aguardando_confirmacao }}</strong><small>etapa 1 · restaurante</small>{{ icone('arrow-right', 'p seta') }}</a>
+  <a class="card alerta-card" href="/aprovacoes"><span>Aguardando confirmação</span><strong>{{ e.aguardando_confirmacao }}</strong><small>etapa 1 · empresa</small>{{ icone('arrow-right', 'p seta') }}</a>
   <a class="card alerta-card" href="/aprovacoes"><span>Aguardando aprovação</span><strong>{{ e.aguardando_aprovacao }}</strong><small>etapa 2 · BPO</small>{{ icone('arrow-right', 'p seta') }}</a>
   <a class="card ok" href="/aprovacoes"><span>Aprovadas</span><strong>{{ e.aprovadas }}</strong><small>prontas para o Asura</small>{{ icone('arrow-right', 'p seta') }}</a>
   <a class="card ok" href="/notas?status=lancada"><span>Lançadas no Asura</span><strong>{{ e.lancadas }}</strong><small>entrada confirmada</small>{{ icone('arrow-right', 'p seta') }}</a>
@@ -95,8 +95,8 @@
 
 <section class="{{ 'grade-2' if p.gestao else '' }}">
   {% if p.gestao %}<div class="painel">
-    <h2>Por restaurante</h2>
-    <div class="tabela-rolagem"><table><thead><tr><th>Restaurante</th><th class="num">Notas</th><th class="num">Valor</th></tr></thead><tbody>
+    <h2>Por empresa</h2>
+    <div class="tabela-rolagem"><table><thead><tr><th>Empresa</th><th class="num">Notas</th><th class="num">Valor</th></tr></thead><tbody>
     {% for rid, razao, fantasia, qtd, valor in p.d.por_restaurante %}
       <tr><td><a href="/notas?restaurante_id={{ rid }}">{{ fantasia or razao }}</a></td><td class="num">{{ qtd }}</td><td class="num">{{ valor|moeda }}</td></tr>
     {% else %}<tr><td colspan="3" class="vazio">Sem notas ainda.</td></tr>{% endfor %}

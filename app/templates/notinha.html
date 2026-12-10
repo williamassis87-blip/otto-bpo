@@ -5,7 +5,7 @@
 {% block conteudo %}
 {% if aviso %}<div class="alerta {{ aviso[0] }}">{{ aviso[1] }}</div>{% endif %}
 
-{% set etapas = [('em_conferencia', 'Conferência'), ('aguardando_restaurante', 'Restaurante'), ('aguardando_bpo', 'BPO'), ('aprovado', 'Aprovada'), ('liberado', 'Liberada'), ('lancado', 'Lançada')] %}
+{% set etapas = [('em_conferencia', 'Conferência'), ('aguardando_restaurante', 'Empresa'), ('aguardando_bpo', 'BPO'), ('aprovado', 'Aprovada'), ('liberado', 'Liberada'), ('lancado', 'Lançada')] %}
 {% set ordem = ['recebido', 'erro_leitura', 'em_conferencia', 'aguardando_restaurante', 'aguardando_bpo', 'aprovado', 'liberado', 'lancado'] %}
 <section class="painel cabecalho-nota">
   <div><span class="status st-doc-{{ doc.status.value }}">{{ doc.status_label }}</span>
@@ -147,7 +147,7 @@
       <h2>8–10. Aprovações e lançamento</h2>
       <dl class="totais">
         <dt>Enviada por</dt><dd>{{ doc.enviado_por.nome if doc.enviado_por else doc.origem.value }} em {{ doc.criado_em|data_hora }}</dd>
-        <dt>1ª aprovação (restaurante)</dt><dd>{% if doc.confirmado_por %}{{ doc.confirmado_por.nome }} em {{ doc.confirmado_em|data_hora }}{% if doc.confirmacao_obs %} — “{{ doc.confirmacao_obs }}”{% endif %}{% else %}pendente{% endif %}</dd>
+        <dt>1ª aprovação (empresa)</dt><dd>{% if doc.confirmado_por %}{{ doc.confirmado_por.nome }} em {{ doc.confirmado_em|data_hora }}{% if doc.confirmacao_obs %} — “{{ doc.confirmacao_obs }}”{% endif %}{% else %}pendente{% endif %}</dd>
         <dt>2ª aprovação (BPO)</dt><dd>{% if doc.aprovado_por %}{{ doc.aprovado_por.nome }} em {{ doc.aprovado_em|data_hora }}{% if doc.aprovacao_obs %} — “{{ doc.aprovacao_obs }}”{% endif %}{% else %}pendente{% endif %}</dd>
         {% if doc.lancamento %}<dt>Asura</dt><dd>{{ doc.lancamento.status.value }}{% if doc.lancamento.protocolo %} · protocolo {{ doc.lancamento.protocolo }}{% endif %}</dd>{% endif %}
       </dl>
@@ -158,7 +158,7 @@
         {% endif %}
         {% if pode_conferir and doc.status.value == 'em_conferencia' %}
         <form method="post" action="/notinhas/{{ doc.id }}/solicitar-confirmacao"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button class="btn primario" {{ 'disabled' if doc.divergente }}>8. Solicitar confirmação do restaurante</button></form>
+          <button class="btn primario" {{ 'disabled' if doc.divergente }}>8. Solicitar confirmação da empresa</button></form>
         {% endif %}
         {% if pode_conferir and doc.status.value == 'aprovado' %}
         <form method="post" action="/notinhas/{{ doc.id }}/liberar"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">

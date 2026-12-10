@@ -27,7 +27,7 @@
 </section>
 
 <section class="painel compacto">
-  <h2>Evolução mensal<small>12 meses até {{ filtro.ate.strftime('%d/%m/%Y') }} · mesmos filtros de restaurante e operador</small></h2>
+  <h2>Evolução mensal<small>12 meses até {{ filtro.ate.strftime('%d/%m/%Y') }} · mesmos filtros de empresa e operador</small></h2>
   <div class="tabela-rolagem"><table>
     <thead><tr><th>Mês</th><th class="num">Recebidos</th><th class="num">Processados</th><th class="num">Aprovados</th><th class="num">Lançados</th><th class="num">Rejeitados</th><th class="num">Pendentes</th><th class="num">Valor</th></tr></thead>
     <tbody>
@@ -42,10 +42,10 @@
 </section>
 
 <section class="painel compacto">
-  <h2>Detalhamento por restaurante</h2>
+  <h2>Detalhamento por empresa</h2>
   {% if d.restaurantes %}
   <div class="tabela-rolagem"><table>
-    <thead><tr><th>Restaurante</th><th class="num">Recebidos</th><th class="num">Processados</th><th class="num">Aprovados</th><th class="num">Lançados</th><th class="num">Rejeitados</th><th class="num">Pendentes</th><th class="num">Valor</th></tr></thead>
+    <thead><tr><th>Empresa</th><th class="num">Recebidos</th><th class="num">Processados</th><th class="num">Aprovados</th><th class="num">Lançados</th><th class="num">Rejeitados</th><th class="num">Pendentes</th><th class="num">Valor</th></tr></thead>
     <tbody>
     {% for x in d.restaurantes %}
       <tr><td><a href="{{ det ~ filtro.qs(ind='producao.rest:' ~ x.rid) }}">{{ x.nome }}</a></td>

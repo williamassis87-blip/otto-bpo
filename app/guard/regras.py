@@ -63,7 +63,7 @@ def integridade(ctx: Contexto):
             nota.restaurante = rest
             ctx.db.flush()
     if nota.restaurante_id is None:
-        motivo = (f"CNPJ destinatário {nota.destinatario_cnpj} não pertence a nenhum restaurante ativo."
+        motivo = (f"CNPJ destinatário {nota.destinatario_cnpj} não pertence a nenhuma empresa ativa."
                   if nota.destinatario_cnpj else "Nota sem destinatário identificado.")
         yield Achado("DESTINATARIO_DESCONHECIDO", motivo, NivelRisco.CRITICO)
 
@@ -262,7 +262,7 @@ def historico(ctx: Contexto):
         if por_codigo[cod] == 0:
             if qtd_notas >= minimo:
                 yield Achado("ITEM_NUNCA_COMPRADO",
-                             f"{it.descricao} (código {cod}) nunca foi comprado deste fornecedor por este restaurante "
+                             f"{it.descricao} (código {cod}) nunca foi comprado deste fornecedor por esta empresa "
                              f"({qtd_notas} compras anteriores).", NivelRisco.BAIXO, referencia=f"item:{cod}")
             continue
         amostra = hist[(cod, it.unidade)]

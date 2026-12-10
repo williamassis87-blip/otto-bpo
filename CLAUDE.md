@@ -17,8 +17,10 @@ nenhum, não é prioridade — diga isso ao usuário em vez de construir.
 
 **Para qualquer empresa, não só restaurantes.** O Otto atende BPOs de qualquer segmento; o cliente atendido é
 identificado pelo CNPJ do destinatário e nenhuma regra pode depender do ramo de atividade. No código e no banco a
-empresa atendida ainda se chama `Restaurante` (origem do primeiro cliente): código novo não deve assumir nada
-específico de restaurante, e textos voltados ao mercado falam em "empresa"/"cliente". O destino do lançamento é o
+empresa atendida ainda se chama `Restaurante` (origem do primeiro cliente), mas **todas as telas, mensagens,
+relatórios e exportações dizem "empresa"** (perfil "Empresa", menu "Empresas", "Aguardando empresa"). Texto novo
+para pessoas usa sempre "empresa"; código novo não deve assumir nada específico de restaurante. O registro de
+auditoria antigo continua com os textos da época (é imutável). O destino do lançamento é o
 ERP do cliente — hoje o Asura (Colibri), por meio de um `ConectorAsura`; outros ERPs entram como novos conectores.
 
 **Otto** é o **funcionário digital** da Movvix Gestão (primeiro cliente, BPO de restaurantes): um agente operacional que

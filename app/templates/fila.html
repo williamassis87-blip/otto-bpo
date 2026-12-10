@@ -19,7 +19,7 @@
   <p class="contagem">{{ total }} nota(s)</p>
   {% if notas %}
   <div class="tabela-rolagem">
-  <table><thead><tr><th>Nº / Série</th><th>Emissão</th><th>Fornecedor</th><th>Restaurante</th><th class="num">Valor</th><th>Risco</th><th>Status</th></tr></thead><tbody>
+  <table><thead><tr><th>Nº / Série</th><th>Emissão</th><th>Fornecedor</th><th>Empresa</th><th class="num">Valor</th><th>Risco</th><th>Status</th></tr></thead><tbody>
   {% for n in notas %}
     <tr><td><a href="/notas/{{ n.id }}"><strong>{{ n.numero }}</strong> / {{ n.serie }}</a><br><small class="mono">{{ n.chave_acesso[:12] }}…</small></td>
       <td>{{ n.data_emissao|data_hora(true) }}</td>

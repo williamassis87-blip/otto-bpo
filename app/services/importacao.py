@@ -287,7 +287,7 @@ def importar_arquivo(
         )
 
     msg = ("Importada e enviada para quarentena (BPO Guard)" if nota.status == StatusNota.QUARENTENA
-           else "Importada: aguardando confirmação do restaurante")
+           else "Importada: aguardando confirmação da empresa")
     return registrar(ResultadoArquivo(nome, ResultadoImportacao.IMPORTADO, msg, nota.id, dados.chave_acesso))
 
 

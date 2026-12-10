@@ -162,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
             db.flush()
             audit.registrar(db, "restaurante.criado", None, "restaurante", rest.id, {"cnpj": cnpj, "via": "cli"})
             db.commit()
-            print(f"Restaurante {args.razao} criado (id {rest.id}).")
+            print(f"Empresa {args.razao} criada (id {rest.id}).")
         elif args.cmd == "varrer-pasta":
             from app.services.pasta_monitorada import varrer_pasta
 

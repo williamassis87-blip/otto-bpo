@@ -41,7 +41,7 @@ def tabela_documentos(titulo: str, docs: list[Doc], extras: list[dict] | None = 
     for e in extras or []:
         linhas.append([e.get("tipo", "Arquivo"), e.get("nome"), "", "", "", None, _quando(e.get("quando")),
                        e.get("origem") or "", "", e.get("mensagem") or "", None, "não", None, ""])
-    return Tabela(titulo, ["Tipo", "Documento", "Restaurante", "Fornecedor", "CNPJ/CPF", "Valor (R$)", "Recebido em",
+    return Tabela(titulo, ["Tipo", "Documento", "Empresa", "Fornecedor", "CNPJ/CPF", "Valor (R$)", "Recebido em",
                            "Canal", "Status", "Etapa / observação", "Horas na etapa", "Lançado no Asura",
                            "Intervenções", "Pendência"], linhas)
 
@@ -60,7 +60,7 @@ def tabelas(secao: str, d: dict) -> list[Tabela]:
                         x["lancados"], x["rejeitados"], x["pendentes"], x["valor"]] for x in d["dias"]]))
         t.append(Tabela("Evolução mensal (12 meses)", ["Mês"] + cols, [[x["rotulo"], x["recebidos"], x["processados"],
                         x["aprovados"], x["lancados"], x["rejeitados"], x["pendentes"], x["valor"]] for x in d["meses"]]))
-        t.append(Tabela("Por restaurante", ["Restaurante"] + cols, [[x["nome"], x["recebidos"], x["processados"],
+        t.append(Tabela("Por empresa", ["Empresa"] + cols, [[x["nome"], x["recebidos"], x["processados"],
                         x["aprovados"], x["lancados"], x["rejeitados"], x["pendentes"], x["valor"]]
                         for x in d["restaurantes"]]))
         conj = d["conjuntos"]["recebidos"]
@@ -73,7 +73,7 @@ def tabelas(secao: str, d: dict) -> list[Tabela]:
             ["Ações registradas", c["acoes"]], ["Tempo médio de conferência (h)", _h(c["t_conferencia_h"])],
             ["Tempo médio de aprovação (h)", _h(c["t_aprovacao_h"])]]))
         t.append(Tabela("Por operador", ["Operador", "E-mail", "Tratados", "Conferidos", "Aprovações BPO",
-                                         "Confirmações restaurante", "Recusas/bloqueios", "Importados/enviados", "Ações",
+                                         "Confirmações empresa", "Recusas/bloqueios", "Importados/enviados", "Ações",
                                          "Tempo médio de conferência (h)", "Tempo médio de aprovação (h)",
                                          "Participação (%)"],
                         [[x["nome"], x["email"], x["tratados"], x["conferidos"], x["aprovacoes"], x["confirmacoes"],
@@ -110,14 +110,14 @@ def tabelas(secao: str, d: dict) -> list[Tabela]:
                         [[_quando(h["quando"]), h["acao_label"], h["usuario"], h["email"], h["chave"], h["ip"],
                           h["detalhes"]] for h in d["historico"]]))
     elif secao == "restaurantes":
-        t.append(Tabela("Por restaurante", ["Restaurante", "Documentos", "Valor (R$)", "Fornecedores", "Com divergência",
+        t.append(Tabela("Por empresa", ["Empresa", "Documentos", "Valor (R$)", "Fornecedores", "Com divergência",
                                             "Divergência (%)", "Com ocorrência", "Ocorrência (%)",
-                                            "Tempo médio de aprovação (h)", "Pendentes do restaurante (agora)",
+                                            "Tempo médio de aprovação (h)", "Pendentes da empresa (agora)",
                                             "Pendentes do BPO (agora)"],
                         [[x["nome"], x["documentos"], x["valor"], x["fornecedores"], x["divergencias"],
                           x["pct_divergencia"], x["com_ocorrencia"], x["pct_ocorrencia"], _h(x["t_aprovacao_h"]),
                           x["pend_restaurante"], x["pend_bpo"]] for x in d["linhas"]]))
-        t.append(Tabela("Por fornecedor", ["Fornecedor", "CNPJ/CPF", "Documentos", "Valor (R$)", "Restaurantes",
+        t.append(Tabela("Por fornecedor", ["Fornecedor", "CNPJ/CPF", "Documentos", "Valor (R$)", "Empresas",
                                            "Com divergência", "Com ocorrência"],
                         [[x["nome"], x["documento"] or "", x["documentos"], x["valor"], x["restaurantes"],
                           x["divergencias"], x["com_ocorrencia"]] for x in d["fornecedores"]]))
@@ -144,7 +144,7 @@ def tabelas(secao: str, d: dict) -> list[Tabela]:
 def cabecalho(filtro: Filtro, titulo: str, nomes: dict) -> list[list[str]]:
     linhas = [["Otto — " + titulo], ["Período", filtro.rotulo_periodo]]
     if filtro.restaurante_id:
-        linhas.append(["Restaurante", nomes.get("restaurante") or str(filtro.restaurante_id)])
+        linhas.append(["Empresa", nomes.get("restaurante") or str(filtro.restaurante_id)])
     if filtro.operador_id:
         linhas.append(["Operador", nomes.get("operador") or str(filtro.operador_id)])
     linhas.append(["Gerado em", datetime.now(FUSO).strftime("%d/%m/%Y %H:%M")])

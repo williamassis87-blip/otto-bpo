@@ -167,9 +167,9 @@ def impedimentos_para_lancar(nota: NotaFiscal) -> list[str]:
     """Tudo que impede a entrada no Asura. Lista vazia = pode lançar."""
     problemas = []
     if nota.status != StatusNota.APROVADA:
-        problemas.append(f"status {nota.status.value} (exige aprovada: confirmação do restaurante + aprovação do BPO)")
+        problemas.append(f"status {nota.status.value} (exige aprovada: confirmação da empresa + aprovação do BPO)")
     if nota.restaurante_id is None:
-        problemas.append("restaurante não identificado")
+        problemas.append("empresa não identificada")
     if nota.sefaz_situacao != SituacaoSefaz.AUTORIZADA:
         problemas.append(f"situação na SEFAZ: {nota.sefaz_situacao.value}")
     pendentes = [o.codigo for o in nota.ocorrencias if not o.resolvida and o.nivel in NIVEIS_QUARENTENA]

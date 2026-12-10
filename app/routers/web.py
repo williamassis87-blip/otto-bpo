@@ -53,7 +53,7 @@ MENU = [
         ("aprovacoes", "Aprovações", "/aprovacoes", "badge-check", None, None),
     ]),
     ("Cadastros", [
-        ("restaurantes", "Restaurantes", "/restaurantes", "store", LEITURA_AMPLA, None),
+        ("restaurantes", "Empresas", "/restaurantes", "building-2", LEITURA_AMPLA, None),
         ("fornecedores", "Fornecedores", "/fornecedores", "truck", LEITURA_AMPLA, None),
         ("produtos", "Produtos", "/produtos", "package", LEITURA_AMPLA, None),
     ]),
@@ -242,7 +242,7 @@ def fila(
     filtro_nome = None
     if restaurante_id:
         r = db.get(Restaurante, restaurante_id)
-        filtro_nome = f"Restaurante: {r.nome}" if r else None
+        filtro_nome = f"Empresa: {r.nome}" if r else None
     if fornecedor_id:
         f = db.get(Fornecedor, fornecedor_id)
         filtro_nome = f"Fornecedor: {f.razao_social}" if f else None
@@ -348,10 +348,10 @@ def liberar(nota_id: int, request: Request, db: Session = Depends(get_db),
         r = guard.liberar_quarentena(db, nota, usuario, ip_cliente(request))
         db.commit()  # grava a reanálise mesmo quando a liberação é recusada
         if r.liberada:
-            avisar(request, "Nota liberada da quarentena: aguardando confirmação do restaurante.")
+            avisar(request, "Nota liberada da quarentena: aguardando confirmação da empresa.")
         else:
             motivo = (f"{len(r.pendencias)} ocorrência(s) de risco alto/crítico pendente(s)" if r.pendencias
-                      else "restaurante não identificado")
+                      else "empresa não identificada")
             avisar(request, f"Liberação recusada: {motivo}.", "erro")
     except guard.GuardErro as exc:
         db.rollback()
@@ -461,7 +461,7 @@ def criar_restaurante(
     if len(cnpj_limpo) != 14:
         erro = "CNPJ deve ter 14 caracteres."
     elif db.execute(select(Restaurante).where(Restaurante.cnpj == cnpj_limpo)).scalar():
-        erro = "Já existe restaurante com esse CNPJ."
+        erro = "Já existe empresa com esse CNPJ."
     if erro:
         linhas = db.execute(
             select(Restaurante, func.count(NotaFiscal.id), func.coalesce(func.sum(NotaFiscal.valor_total), 0))
@@ -522,7 +522,7 @@ def criar_usuario(
         return _tela_config(request, db, usuario, erro="Perfil inválido.")
     rid = int(restaurante_id) if restaurante_id.isdigit() else None
     if p == Perfil.RESTAURANTE and not rid:
-        return _tela_config(request, db, usuario, erro="Usuário de restaurante precisa estar vinculado a um restaurante.")
+        return _tela_config(request, db, usuario, erro="Usuário de empresa precisa estar vinculado a uma empresa.")
     if db.execute(select(Usuario).where(Usuario.email == email)).scalar():
         return _tela_config(request, db, usuario, erro="E-mail já cadastrado.")
     try:

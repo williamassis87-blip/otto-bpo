@@ -69,7 +69,7 @@ ACEITES = {
     "nao_fiscal": "Ciente: comprovante comercial, sem valor fiscal.",
     "sem_validacao_oficial": "Ciente: situação fiscal não confirmada por fonte oficial.",
     "possivel_duplicada": "Conferi: não é a mesma compra de outra notinha.",
-    "consumidor_nao_identificado": "Ciente: compra sem CNPJ do restaurante no documento.",
+    "consumidor_nao_identificado": "Ciente: compra sem CNPJ da empresa no documento.",
 }
 
 
@@ -92,7 +92,7 @@ def _pode_enviar(usuario: Usuario, restaurante: Restaurante) -> None:
         return
     if usuario.perfil == Perfil.RESTAURANTE and usuario.restaurante_id == restaurante.id:
         return
-    raise GuardErro("Você não pode enviar notinhas para este restaurante.")
+    raise GuardErro("Você não pode enviar notinhas para esta empresa.")
 
 
 def receber(db: Session, restaurante: Restaurante, arquivos: list[tuple[str, bytes]], usuario: Usuario | None,
@@ -315,9 +315,9 @@ def validar(db: Session, doc: DocumentoCompra, avisos_extra: list[dict] | None =
     if doc.consumidor_documento:
         if doc.consumidor_documento != rest.cnpj:
             aviso("OUTRO_DESTINATARIO", BLOQUEIO, f"Compra em nome de outro CNPJ/CPF ({doc.consumidor_documento}), não do "
-                  f"restaurante ({rest.cnpj}). Possível compra pessoal.")
+                  f"empresa ({rest.cnpj}). Possível compra pessoal.")
     elif doc.fiscal:
-        aviso("CONSUMIDOR_NAO_IDENTIFICADO", CIENCIA, "Documento sem o CNPJ do restaurante como consumidor.",
+        aviso("CONSUMIDOR_NAO_IDENTIFICADO", CIENCIA, "Documento sem o CNPJ da empresa como consumidor.",
               "consumidor_nao_identificado")
     # Duplicidade
     doc.duplicado_de_id = None
@@ -559,7 +559,7 @@ def solicitar_confirmacao(db: Session, doc: DocumentoCompra, usuario: Usuario, i
         raise GuardErro("A notinha precisa estar em conferência.")
     validar(db, doc)
     if doc.divergente:
-        raise GuardErro("Há diferença de valores: corrija antes de pedir a confirmação do restaurante.")
+        raise GuardErro("Há diferença de valores: corrija antes de pedir a confirmação da empresa.")
     doc.status = StatusDocumentoCompra.AGUARDANDO_RESTAURANTE
     audit.registrar(db, "notinha.confirmacao_solicitada", usuario, "documento_compra", doc.id, {}, ip)
 
@@ -568,9 +568,9 @@ def confirmar_restaurante(db: Session, doc: DocumentoCompra, usuario: Usuario, r
                           observacao: str | None = None, ip: str | None = None) -> None:
     """Aprovação 1: o responsável do restaurante confirma que comprou e recebeu."""
     if usuario.perfil != Perfil.RESTAURANTE or usuario.restaurante_id != doc.restaurante_id:
-        raise GuardErro("Somente o responsável do restaurante desta compra pode confirmá-la.")
+        raise GuardErro("Somente o responsável da empresa desta compra pode confirmá-la.")
     if doc.status != StatusDocumentoCompra.AGUARDANDO_RESTAURANTE:
-        raise GuardErro("A notinha não está aguardando a confirmação do restaurante.")
+        raise GuardErro("A notinha não está aguardando a confirmação da empresa.")
     momento = agora()
     if reconhece and recebeu:
         doc.status = StatusDocumentoCompra.AGUARDANDO_BPO
@@ -578,7 +578,7 @@ def confirmar_restaurante(db: Session, doc: DocumentoCompra, usuario: Usuario, r
         doc.confirmacao_obs = (observacao or "").strip()[:2000] or None
         acao = "notinha.confirmada_restaurante"
     else:
-        motivo = ("Restaurante não reconhece a compra." if not reconhece else "Restaurante não recebeu a mercadoria.")
+        motivo = ("Empresa não reconhece a compra." if not reconhece else "Empresa não recebeu a mercadoria.")
         _recusar(doc, usuario, f"{motivo} {observacao or ''}".strip(), momento)
         acao = "notinha.recusada_restaurante"
     audit.registrar(db, acao, usuario, "documento_compra", doc.id,
@@ -592,9 +592,9 @@ def aprovar_bpo(db: Session, doc: DocumentoCompra, usuario: Usuario, observacao:
     if doc.status != StatusDocumentoCompra.AGUARDANDO_BPO:
         raise GuardErro("A notinha não está aguardando a aprovação do BPO.")
     if not doc.confirmado_por_id:
-        raise GuardErro("Falta a confirmação do restaurante.")
+        raise GuardErro("Falta a confirmação da empresa.")
     if doc.confirmado_por_id == usuario.id:
-        raise GuardErro("Quem confirmou pelo restaurante não pode aprovar pelo BPO.")
+        raise GuardErro("Quem confirmou pela empresa não pode aprovar pelo BPO.")
     validar(db, doc)
     impedimentos = impedimentos_aprovacao(doc)
     if impedimentos:
@@ -662,7 +662,7 @@ def impedimentos_para_lancar(doc: DocumentoCompra) -> list[str]:
 def liberar_lancamento(db: Session, doc: DocumentoCompra, usuario: Usuario, ip: str | None = None) -> LancamentoAsura:
     _exigir_bpo(usuario)
     if doc.status != StatusDocumentoCompra.APROVADO:
-        raise GuardErro("Só notinhas aprovadas pelo restaurante e pelo BPO podem ser liberadas.")
+        raise GuardErro("Só notinhas aprovadas pela empresa e pelo BPO podem ser liberadas.")
     problemas = impedimentos_para_lancar(doc)
     if problemas:
         raise GuardErro("Lançamento bloqueado: " + " | ".join(problemas[:5]))

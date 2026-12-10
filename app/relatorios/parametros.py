@@ -46,8 +46,8 @@ DEFINICOES: dict[str, Definicao] = {
         "Prazo para tratar erros", "h", Decimal("24"), Decimal("720"),
         "Falha de leitura ou lançamento rejeitado/incerto no Asura."),
     PRAZOS["aguardando_restaurante"]: Definicao(
-        "Prazo para a confirmação do restaurante", "h", Decimal("48"), Decimal("720"),
-        "Etapa 1: o restaurante reconhece a compra e o recebimento."),
+        "Prazo para a confirmação da empresa", "h", Decimal("48"), Decimal("720"),
+        "Etapa 1: a empresa reconhece a compra e o recebimento."),
     PRAZOS["aguardando_bpo"]: Definicao(
         "Prazo para a aprovação do BPO", "h", Decimal("24"), Decimal("720"),
         "Etapa 2: aprovação do BPO."),

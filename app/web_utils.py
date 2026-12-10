@@ -11,7 +11,7 @@ from markupsafe import Markup, escape
 from app.config import settings
 from app.guard.catalogo import tipo as tipo_ocorrencia
 from app.guard.catalogo import titulo as titulo_ocorrencia
-from app.models import STATUS_LABEL, NivelRisco, Perfil, StatusNota
+from app.models import STATUS_DOCUMENTO_LABEL, STATUS_LABEL, NivelRisco, Perfil, StatusNota
 
 FUSO = ZoneInfo("America/Sao_Paulo")
 
@@ -56,7 +56,7 @@ def chave_formatada(chave: str) -> str:
 
 
 RISCO_LABEL = {NivelRisco.BAIXO: "Baixo", NivelRisco.MEDIO: "Médio", NivelRisco.ALTO: "Alto", NivelRisco.CRITICO: "Crítico"}
-PERFIL_LABEL = {Perfil.ADMIN: "Administrador", Perfil.BPO: "Analista BPO", Perfil.RESTAURANTE: "Restaurante", Perfil.AUDITOR: "Auditor"}
+PERFIL_LABEL = {Perfil.ADMIN: "Administrador", Perfil.BPO: "Analista BPO", Perfil.RESTAURANTE: "Empresa", Perfil.AUDITOR: "Auditor"}
 
 def icone(nome: str, classe: str = "") -> Markup:
     """Ícone Lucide do sprite /static/icones.svg (sem SVG inline repetido nas páginas)."""
@@ -75,7 +75,7 @@ templates.env.filters.update(
     moeda=moeda, numero=numero, documento=documento, data_hora=data_hora, chave=chave_formatada
 )
 templates.env.globals.update(
-    app_name=settings.app_name, STATUS_LABEL=STATUS_LABEL, StatusNota=StatusNota,
+    app_name=settings.app_name, STATUS_LABEL=STATUS_LABEL, StatusNota=StatusNota, STATUS_DOCUMENTO_LABEL=STATUS_DOCUMENTO_LABEL,
     RISCO_LABEL=RISCO_LABEL, PERFIL_LABEL=PERFIL_LABEL, Perfil=Perfil,
     titulo_ocorrencia=titulo_ocorrencia, tipo_ocorrencia=tipo_ocorrencia, icone=icone, iniciais=iniciais,
 )

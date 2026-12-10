@@ -11,13 +11,13 @@
     <label>E-mail<input type="email" name="email" required></label>
     <label>Senha inicial<input type="password" name="senha" minlength="10" required placeholder="mínimo 10 caracteres"></label>
     <label>Perfil<select name="perfil">{% for p in Perfil %}<option value="{{ p.value }}">{{ PERFIL_LABEL[p] }}</option>{% endfor %}</select></label>
-    <label>Restaurante (só perfil Restaurante)<select name="restaurante_id"><option value="">—</option>{% for r in restaurantes %}<option value="{{ r.id }}">{{ r.nome }}</option>{% endfor %}</select></label>
+    <label>Empresa (só perfil Empresa)<select name="restaurante_id"><option value="">—</option>{% for r in restaurantes %}<option value="{{ r.id }}">{{ r.nome }}</option>{% endfor %}</select></label>
     <button class="btn primario">Criar usuário</button>
   </form>
 </section>
 <section class="painel">
   <h2>Usuários<small>{{ usuarios|length }}</small></h2>
-  <div class="tabela-rolagem"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Restaurante</th><th>Último acesso</th><th>Situação</th><th></th></tr></thead><tbody>
+  <div class="tabela-rolagem"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Empresa</th><th>Último acesso</th><th>Situação</th><th></th></tr></thead><tbody>
   {% for u in usuarios %}
     <tr><td><strong>{{ u.nome }}</strong></td><td>{{ u.email }}</td><td>{{ PERFIL_LABEL[u.perfil] }}</td><td>{{ u.restaurante.nome if u.restaurante else '—' }}</td><td>{{ u.ultimo_login|data_hora }}</td>
       <td>{% if u.ativo %}<span class="selo baixo">ativo</span>{% else %}<span class="selo">inativo</span>{% endif %}</td>

@@ -141,9 +141,9 @@ def montar(db: Session, usuario: Usuario) -> dict:
         pend("Notinhas para conferir", "Leitura concluída, aguardando conferência",
              n.get(ns.EM_CONFERENCIA, 0) + n.get(ns.ERRO_LEITURA, 0), "/notinhas?status=em_conferencia", "alerta",
              "camera")
-        pend("Aguardando sua aprovação", "Restaurante já confirmou; falta o BPO", n.get(ns.AGUARDANDO_BPO, 0),
+        pend("Aguardando sua aprovação", "Empresa já confirmou; falta o BPO", n.get(ns.AGUARDANDO_BPO, 0),
              "/aprovacoes", "alerta", "badge-check")
-        pend("Prontas para liberar ao Asura", "Aprovadas pelo restaurante e pelo BPO", n.get(ns.APROVADO, 0),
+        pend("Prontas para liberar ao Asura", "Aprovadas pela empresa e pelo BPO", n.get(ns.APROVADO, 0),
              "/aprovacoes", "ok", "arrow-right")
         pend("Produtos novos para aprovar", "Cadastro solicitado, precisa de outra pessoa", produtos_pend,
              "/produtos", "alerta", "package")
@@ -160,9 +160,9 @@ def montar(db: Session, usuario: Usuario) -> dict:
             "minutos_ciclo": m["agente"]["minutos_desde_ultimo_ciclo"],
         }
     else:
-        pend("Compras para você confirmar", "Notinhas aguardando a confirmação do restaurante",
+        pend("Compras para você confirmar", "Notinhas aguardando a confirmação da empresa",
              n.get(ns.AGUARDANDO_RESTAURANTE, 0), "/aprovacoes", "alerta", "badge-check")
-        pend("Notas aguardando confirmação", "NF-e recebidas para o seu restaurante", d["aguardando_restaurante"],
+        pend("Notas aguardando confirmação", "NF-e recebidas para a sua empresa", d["aguardando_restaurante"],
              "/notas?status=aguardando_restaurante", "alerta", "file-code-2")
 
     maior_estagio = max(estagios.values()) or 1

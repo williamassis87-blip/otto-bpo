@@ -59,7 +59,7 @@ class StatusNota(str, enum.Enum):
 STATUS_LABEL = {
     StatusNota.RECEBIDA: "Pendente",
     StatusNota.QUARENTENA: "Quarentena",
-    StatusNota.AGUARDANDO_RESTAURANTE: "Aguardando restaurante",
+    StatusNota.AGUARDANDO_RESTAURANTE: "Aguardando empresa",
     StatusNota.AGUARDANDO_BPO: "Aguardando BPO",
     StatusNota.APROVADA: "Aprovada",
     StatusNota.BLOQUEADA: "Bloqueada",
@@ -524,7 +524,7 @@ STATUS_DOCUMENTO_LABEL = {
     StatusDocumentoCompra.RECEBIDO: "Recebido",
     StatusDocumentoCompra.ERRO_LEITURA: "Erro de leitura",
     StatusDocumentoCompra.EM_CONFERENCIA: "Em conferência",
-    StatusDocumentoCompra.AGUARDANDO_RESTAURANTE: "Aguardando restaurante",
+    StatusDocumentoCompra.AGUARDANDO_RESTAURANTE: "Aguardando empresa",
     StatusDocumentoCompra.AGUARDANDO_BPO: "Aguardando BPO",
     StatusDocumentoCompra.APROVADO: "Aprovado",
     StatusDocumentoCompra.LIBERADO: "Liberado para o Asura",

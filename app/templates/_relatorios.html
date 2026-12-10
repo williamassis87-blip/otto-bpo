@@ -17,7 +17,7 @@
   </div>
   {% if not filtro.restaurante_fixo %}
   <div class="campo-filtro">
-    <label for="f-rest">{{ icone('store', 'p') }}Restaurante</label>
+    <label for="f-rest">{{ icone('building-2', 'p') }}Empresa</label>
     <select id="f-rest" name="restaurante">
       <option value="">Todos</option>
       {% for r in restaurantes %}<option value="{{ r.id }}" {{ 'selected' if r.id == filtro.restaurante_id }}>{{ r.nome }}</option>{% endfor %}

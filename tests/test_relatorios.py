@@ -268,7 +268,7 @@ def test_exportacoes_respeitam_filtros(client, cenario, admin, outro_restaurante
         linhas = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig")), delimiter=";"))
         docs = [l for l in linhas if l and l[0] in ("NF-e (XML)", "Notinha")]
         assert len(docs) == 1 and "Bistrô Outro" in docs[0]
-        assert ["Restaurante", "Bistrô Outro"] in linhas
+        assert ["Empresa", "Bistrô Outro"] in linhas
     if formato == "xlsx":
         from openpyxl import load_workbook
 

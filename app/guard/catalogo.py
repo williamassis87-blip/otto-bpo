@@ -29,8 +29,8 @@ class TipoOcorrencia:
 CATALOGO: dict[str, TipoOcorrencia] = {
     # Integridade / estrutura
     "DESTINATARIO_DESCONHECIDO": TipoOcorrencia(
-        "Destinatário não é restaurante ativo", superavel=True, so_sistema=True,
-        como_resolver="Cadastre (ou reative) o restaurante com este CNPJ e reanalise a nota; se a nota não é de "
+        "Destinatário não é empresa ativa", superavel=True, so_sistema=True,
+        como_resolver="Cadastre (ou reative) a empresa com este CNPJ e reanalise a nota; se a nota não é de "
                       "um cliente, bloqueie-a."),
     "CHAVE_INCONSISTENTE": TipoOcorrencia("Chave de acesso inconsistente com o XML", impeditiva=True),
     "SEM_PROTOCOLO": TipoOcorrencia("XML sem protocolo de autorização", superavel=True),

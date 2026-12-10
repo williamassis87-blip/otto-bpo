@@ -18,7 +18,7 @@
   <h2>{{ total }} documento(s){% if conj.extras %} · {{ conj.extras|length }} arquivo(s) recusado(s){% endif %}<small>{{ secoes[secao][0] }}</small></h2>
   {% if docs %}
   <div class="tabela-rolagem"><table>
-    <thead><tr><th>Documento</th><th>Restaurante</th><th>Fornecedor</th><th class="num">Valor</th><th>Recebido em</th><th>Situação</th>{% if mostra_idade %}<th class="num">Na etapa há</th>{% endif %}<th></th></tr></thead>
+    <thead><tr><th>Documento</th><th>Empresa</th><th>Fornecedor</th><th class="num">Valor</th><th>Recebido em</th><th>Situação</th>{% if mostra_idade %}<th class="num">Na etapa há</th>{% endif %}<th></th></tr></thead>
     <tbody>
     {% for x in docs %}
       <tr><td><a href="{{ x.url }}"><strong>{{ x.rotulo }}</strong></a><br><small>{{ x.tipo_label }} · {{ x.origem_label }}</small></td>

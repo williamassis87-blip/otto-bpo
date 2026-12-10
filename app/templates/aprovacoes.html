@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block cabecalho %}Aprovações{% endblock %}
-{% block subtitulo %}{% if eh_restaurante %}Confirme as compras do seu restaurante. Depois disso o BPO confere e aprova.{% else %}Duas aprovações independentes: o restaurante confirma a compra e o BPO confere e aprova — sempre pessoas diferentes.{% endif %}{% endblock %}
+{% block subtitulo %}{% if eh_restaurante %}Confirme as compras da sua empresa. Depois disso o BPO confere e aprova.{% else %}Duas aprovações independentes: a empresa confirma a compra e o BPO confere e aprova — sempre pessoas diferentes.{% endif %}{% endblock %}
 {% block conteudo %}
 {% macro lista(docs, acao, vazio_titulo, vazio_texto) %}
   {% if docs %}
-  <div class="tabela-rolagem"><table><thead><tr><th>Notinha</th><th>Restaurante</th><th>Estabelecimento</th><th class="num">Itens</th><th class="num">Total</th><th>Desde</th><th></th></tr></thead><tbody>
+  <div class="tabela-rolagem"><table><thead><tr><th>Notinha</th><th>Empresa</th><th>Estabelecimento</th><th class="num">Itens</th><th class="num">Total</th><th>Desde</th><th></th></tr></thead><tbody>
   {% for d in docs %}
     <tr><td><a href="/notinhas/{{ d.id }}">#{{ d.id }}</a><br><small>{{ d.tipo_label }}</small></td><td>{{ d.restaurante.nome }}</td>
       <td>{{ d.estabelecimento or '—' }}<br><small>{{ d.cnpj_emitente|documento }}</small></td><td class="num">{{ d.itens|length }}</td>
@@ -21,7 +21,7 @@
 {% if eh_restaurante %}
 <section class="painel">
   <h2>{{ icone('hand') }}Compras para você confirmar<small>{{ restaurante|length }}</small></h2>
-  {{ lista(restaurante, 'Confirmar compra', 'Nada para confirmar', 'Quando o BPO conferir uma notinha do seu restaurante, ela aparece aqui.') }}
+  {{ lista(restaurante, 'Confirmar compra', 'Nada para confirmar', 'Quando o BPO conferir uma notinha da sua empresa, ela aparece aqui.') }}
 </section>
 <section class="painel">
   <h2>{{ icone('clock') }}Com o BPO<small>{{ bpo|length }}</small></h2>
@@ -30,15 +30,15 @@
 {% else %}
 <section class="painel">
   <h2>{{ icone('badge-check') }}Aguardando aprovação do BPO<small>{{ bpo|length }}</small></h2>
-  {{ lista(bpo, 'Conferir e aprovar' if pode_conferir else None, 'Nada para aprovar', 'Notinhas confirmadas pelo restaurante aparecem aqui para a 2ª aprovação.') }}
+  {{ lista(bpo, 'Conferir e aprovar' if pode_conferir else None, 'Nada para aprovar', 'Notinhas confirmadas pela empresa aparecem aqui para a 2ª aprovação.') }}
 </section>
 <section class="painel">
   <h2>{{ icone('arrow-right') }}Aprovadas · liberar para o Asura<small>{{ liberar|length }}</small></h2>
   {{ lista(liberar, 'Liberar lançamento' if pode_conferir else None, 'Nada para liberar', 'Depois das duas aprovações, libere a entrada; o agente faz o lançamento.') }}
 </section>
 <section class="painel">
-  <h2>{{ icone('clock') }}Aguardando confirmação do restaurante<small>{{ restaurante|length }}</small></h2>
-  {{ lista(restaurante, None, 'Nenhuma compra esperando o restaurante', 'Ao solicitar a confirmação, a notinha fica aqui até o restaurante responder.') }}
+  <h2>{{ icone('clock') }}Aguardando confirmação da empresa<small>{{ restaurante|length }}</small></h2>
+  {{ lista(restaurante, None, 'Nenhuma compra esperando a empresa', 'Ao solicitar a confirmação, a notinha fica aqui até a empresa responder.') }}
 </section>
 {% if liberadas %}<section class="painel">
   <h2>{{ icone('loader-circle') }}Na fila do agente para o Asura<small>{{ liberadas|length }}</small></h2>
@@ -50,7 +50,7 @@
 <section class="painel">
   <h2>{{ icone('file-code-2') }}Notas fiscais (XML)</h2>
   <div class="cards">
-    <a class="card alerta-card" href="/notas?status=aguardando_restaurante"><span>Aguardando restaurante</span><strong>{{ notas.get(StatusNota.AGUARDANDO_RESTAURANTE, 0) }}</strong><small>etapa 1</small></a>
+    <a class="card alerta-card" href="/notas?status=aguardando_restaurante"><span>Aguardando empresa</span><strong>{{ notas.get(StatusNota.AGUARDANDO_RESTAURANTE, 0) }}</strong><small>etapa 1</small></a>
     <a class="card alerta-card" href="/notas?status=aguardando_bpo"><span>Aguardando BPO</span><strong>{{ notas.get(StatusNota.AGUARDANDO_BPO, 0) }}</strong><small>etapa 2</small></a>
     <a class="card ok" href="/notas?status=aprovada"><span>Aprovadas</span><strong>{{ notas.get(StatusNota.APROVADA, 0) }}</strong><small>prontas para o Asura</small></a>
   </div>

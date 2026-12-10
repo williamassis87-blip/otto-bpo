@@ -106,7 +106,7 @@ async def enviar(request: Request, restaurante_id: int = Form(...), modo: str = 
                  usuario: Usuario = Depends(exigir(Perfil.ADMIN, Perfil.BPO, Perfil.RESTAURANTE))):
     rest = db.get(Restaurante, restaurante_id)
     if not rest or not rest.ativo:
-        avisar(request, "Restaurante inválido.", "erro")
+        avisar(request, "Empresa inválida.", "erro")
         return redirect("/notinhas")
     recebidos = [(a.filename or "foto", await a.read(settings.ocr_max_bytes + 1)) for a in arquivos if a.filename]
     grupos = [recebidos] if modo == "mesma" else [[r] for r in recebidos]
@@ -299,7 +299,7 @@ def solicitar(doc_id: int, request: Request, db: Session = Depends(get_db), usua
     def fazer():
         servico.solicitar_confirmacao(db, doc, usuario, ip_cliente(request))
         db.commit()
-        return "Enviada ao restaurante para confirmação."
+        return "Enviada à empresa para confirmação."
 
     return _acao(request, doc_id, fazer) if doc else render(request, "erro.html", usuario, mensagem="Não encontrada.")
 

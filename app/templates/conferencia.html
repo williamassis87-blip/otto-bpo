@@ -28,7 +28,7 @@
   <div class="painel">
     <h2>Fila de quarentena {% if nivel or codigo %}<a class="chip" href="/conferencia">{{ ('Risco ' ~ nivel) if nivel }}{{ titulo_ocorrencia(codigo) if codigo }} ×</a>{% endif %}</h2>
     <div class="tabela-rolagem">
-    <table><thead><tr><th>Nota</th><th>Fornecedor</th><th>Restaurante</th><th class="num">Valor</th><th>Risco</th><th>Ocorrências pendentes</th><th>Na fila desde</th></tr></thead><tbody>
+    <table><thead><tr><th>Nota</th><th>Fornecedor</th><th>Empresa</th><th class="num">Valor</th><th>Risco</th><th>Ocorrências pendentes</th><th>Na fila desde</th></tr></thead><tbody>
     {% for n in notas %}
       {% set pend = n.ocorrencias_pendentes %}
       <tr><td><a href="/notas/{{ n.id }}">{{ n.numero }} / {{ n.serie }}</a><br><small class="mono">{{ n.chave_acesso[:12] }}…</small></td>

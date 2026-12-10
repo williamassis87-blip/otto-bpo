@@ -1,7 +1,7 @@
 {% set c = d.c %}
 {% set det = '/relatorios/detalhe?' %}
 <section class="cards kpis">
-  {{ r.card('Restaurantes com documentos', c.restaurantes, 'no período') }}
+  {{ r.card('Empresas com documentos', c.restaurantes, 'no período') }}
   {{ r.card('Fornecedores', c.fornecedores, 'distintos no período') }}
   {{ r.card('Documentos', c.documentos, 'sem duplicados', det ~ filtro.qs(ind='producao.recebidos')) }}
   {{ r.card('Valor total', c.valor|moeda, 'dos documentos recebidos', det ~ filtro.qs(ind='producao.recebidos'), 'destaque') }}
@@ -13,10 +13,10 @@
 </section>
 
 <section class="painel compacto">
-  <h2>Desempenho por restaurante</h2>
+  <h2>Desempenho por empresa</h2>
   {% if d.linhas %}
   <div class="tabela-rolagem"><table>
-    <thead><tr><th>Restaurante</th><th class="num">Documentos</th><th class="num">Valor</th><th class="num">Fornecedores</th><th class="num">Divergência de valores</th><th class="num">Com ocorrência</th><th class="num">Tempo médio de aprovação</th><th class="num">Pendentes do restaurante</th><th class="num">Pendentes do BPO</th></tr></thead>
+    <thead><tr><th>Empresa</th><th class="num">Documentos</th><th class="num">Valor</th><th class="num">Fornecedores</th><th class="num">Divergência de valores</th><th class="num">Com ocorrência</th><th class="num">Tempo médio de aprovação</th><th class="num">Pendentes da empresa</th><th class="num">Pendentes do BPO</th></tr></thead>
     <tbody>
     {% for x in d.linhas %}
       <tr><td>{% if x.documentos %}<a href="{{ det ~ filtro.qs(ind='restaurantes.rest:' ~ x.rid) }}">{{ x.nome }}</a>{% else %}{{ x.nome }}{% endif %}</td>
@@ -28,14 +28,14 @@
         <td class="num">{% if x.pend_bpo %}<a href="{{ det ~ filtro.qs(ind='restaurantes.rest_pend_bpo:' ~ x.rid) }}">{{ x.pend_bpo }}</a>{% else %}<span class="zero">0</span>{% endif %}</td></tr>
     {% endfor %}
     </tbody></table></div>
-  {% else %}<div class="estado-vazio"><span class="icone-vazio">{{ icone('store', 'g') }}</span><h3>Nenhum documento no período</h3><p>Ajuste os filtros para ver outro período.</p></div>{% endif %}
+  {% else %}<div class="estado-vazio"><span class="icone-vazio">{{ icone('building-2', 'g') }}</span><h3>Nenhum documento no período</h3><p>Ajuste os filtros para ver outro período.</p></div>{% endif %}
 </section>
 
 <section class="painel compacto">
   <h2>Desempenho por fornecedor<small>{{ d.fornecedores|length }} fornecedor(es)</small></h2>
   {% if d.fornecedores %}
   <div class="tabela-rolagem"><table>
-    <thead><tr><th>Fornecedor</th><th>CNPJ/CPF</th><th class="num">Documentos</th><th class="num">Valor</th><th class="num">Restaurantes</th><th class="num">Divergência de valores</th><th class="num">Com ocorrência</th></tr></thead>
+    <thead><tr><th>Fornecedor</th><th>CNPJ/CPF</th><th class="num">Documentos</th><th class="num">Valor</th><th class="num">Empresas</th><th class="num">Divergência de valores</th><th class="num">Com ocorrência</th></tr></thead>
     <tbody>
     {% for x in d.fornecedores[:200] %}
       <tr><td><a href="{{ det ~ filtro.qs(ind='restaurantes.forn:' ~ x.chave) }}">{{ x.nome }}</a></td><td class="nowrap">{{ x.documento|documento if x.documento else '—' }}</td>
@@ -49,7 +49,7 @@
 
 <details class="painel definicoes"><summary>Como calculamos</summary><ul>
   <li>Documentos recebidos no período, sem duplicados. Fornecedor da notinha = estabelecimento lido no cupom.</li>
-  <li><b>Frequência de divergências</b>: documentos com divergência de valores ÷ documentos do restaurante. <b>Com ocorrência</b>: qualquer ocorrência do BPO Guard ou aviso da validação da notinha.</li>
+  <li><b>Frequência de divergências</b>: documentos com divergência de valores ÷ documentos da empresa. <b>Com ocorrência</b>: qualquer ocorrência do BPO Guard ou aviso da validação da notinha.</li>
   <li><b>Tempo médio de aprovação</b>: do recebimento até a aprovação do BPO. Hoje só as notinhas registram data de aprovação; as NF-e (XML) passam a contar com a Fase 4.</li>
-  <li><b>Pendentes</b>: fotografia de agora, separando o que espera o restaurante do que espera o BPO.</li>
+  <li><b>Pendentes</b>: fotografia de agora, separando o que espera a empresa do que espera o BPO.</li>
 </ul></details>

@@ -9,7 +9,7 @@
 {% if doc %}
 <section class="cards kpis">
   <div class="card"><span>Situação</span><strong class="valor">{{ doc.status_label }}</strong><small>{{ doc.etapa_label }}</small></div>
-  <div class="card"><span>Restaurante</span><strong class="valor">{{ doc.restaurante }}</strong><small>{{ doc.fornecedor }}</small></div>
+  <div class="card"><span>Empresa</span><strong class="valor">{{ doc.restaurante }}</strong><small>{{ doc.fornecedor }}</small></div>
   <div class="card"><span>Valor</span><strong class="valor">{{ doc.valor|moeda if doc.valor is not none else '—' }}</strong><small>recebido em {{ doc.recebido_em|data_hora }}</small></div>
   <div class="card {{ 'ok' if doc.lancado else '' }}"><span>Asura</span><strong class="valor">{{ 'Lançado' if doc.lancado else 'Não lançado' }}</strong><small>{{ doc.intervencoes }} intervenção(ões) humana(s)</small></div>
 </section>

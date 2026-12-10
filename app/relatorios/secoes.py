@@ -42,11 +42,11 @@ SECOES = {
     "equipe": ("Produtividade da equipe", "users"),
     "pendencias": ("Pendências e gargalos", "hourglass"),
     "divergencias": ("Divergências e auditoria", "shield-alert"),
-    "restaurantes": ("Restaurantes e fornecedores", "store"),
+    "restaurantes": ("Empresas e fornecedores", "building-2"),
     "eficiencia": ("Eficiência e automação", "bot"),
 }
 ABAS = {"producao": "Produção", "equipe": "Equipe", "pendencias": "Pendências", "divergencias": "Divergências e auditoria",
-        "restaurantes": "Restaurantes e fornecedores", "eficiencia": "Eficiência e automação"}
+        "restaurantes": "Empresas e fornecedores", "eficiencia": "Eficiência e automação"}
 SO_BPO = {"equipe"}  # usuário de restaurante não vê a produtividade interna do BPO
 
 # Ações da auditoria por tipo de trabalho do operador
@@ -91,9 +91,9 @@ ACAO_LABEL = {
     "notinha.cabecalho_corrigido": "Cabeçalho corrigido",
     "notinha.itens_corrigidos": "Itens corrigidos",
     "notinha.produto_vinculado": "Produto vinculado",
-    "notinha.confirmacao_solicitada": "Enviada para confirmação do restaurante",
-    "notinha.confirmada_restaurante": "Confirmada pelo restaurante",
-    "notinha.recusada_restaurante": "Recusada pelo restaurante",
+    "notinha.confirmacao_solicitada": "Enviada para confirmação da empresa",
+    "notinha.confirmada_restaurante": "Confirmada pela empresa",
+    "notinha.recusada_restaurante": "Recusada pela empresa",
     "notinha.aprovada_bpo": "Aprovada pelo BPO",
     "notinha.recusada": "Recusada pelo BPO",
     "notinha.devolvida_conferencia": "Devolvida para conferência",
@@ -345,7 +345,7 @@ def equipe(db: Session, filtro: Filtro) -> dict:
         linhas.append(linha)
         for k, rot, chaves in (("tratados", "tratados", o["tratados"]), ("conferidos", "conferidos", o["conferidos"]),
                                ("aprovacoes", "aprovados pelo BPO", o["aprovacoes"]),
-                               ("confirmacoes", "confirmados pelo restaurante", o["confirmacoes"]),
+                               ("confirmacoes", "confirmados pela empresa", o["confirmacoes"]),
                                ("recusas", "recusados/bloqueados", o["recusas"]),
                                ("importados", "importados/enviados", importados.get(uid, set()))):
             conj[f"op:{uid}:{k}"] = Conjunto(f"Documentos {rot} por {nome}", chaves=sorted(chaves))
@@ -407,7 +407,7 @@ def pendencias(db: Session, filtro: Filtro) -> dict:
     atrasados_todos.sort(key=lambda d: -(getattr(d, "idade_h", 0) or 0))
     conj["atrasados"] = Conjunto("Documentos atrasados", atrasados_todos, "Acima do prazo configurado da etapa.")
     grupos = {}
-    for resp, rot in (("bpo", "Pendências internas do BPO"), ("restaurante", "Pendências do restaurante"),
+    for resp, rot in (("bpo", "Pendências internas do BPO"), ("restaurante", "Pendências da empresa"),
                       ("agente", "Fila do agente")):
         lista = [d for d in docs if RESPONSAVEL.get(d.etapa) == resp]
         conj[f"grupo:{resp}"] = Conjunto(rot, lista)
@@ -572,7 +572,7 @@ def restaurantes(db: Session, filtro: Filtro) -> dict:
         conj[f"rest:{rid}"] = Conjunto(f"Documentos · {nome}", lista)
         conj[f"rest_div:{rid}"] = Conjunto(f"Divergências de valores · {nome}", com_div)
         conj[f"rest_oc:{rid}"] = Conjunto(f"Com ocorrências · {nome}", com_oc)
-        conj[f"rest_pend_rest:{rid}"] = Conjunto(f"Pendentes do restaurante · {nome}", pend_rest.get(rid, []))
+        conj[f"rest_pend_rest:{rid}"] = Conjunto(f"Pendentes da empresa · {nome}", pend_rest.get(rid, []))
         conj[f"rest_pend_bpo:{rid}"] = Conjunto(f"Pendentes do BPO · {nome}", pend_bpo.get(rid, []))
         linhas.append({
             "rid": rid, "nome": nome, "documentos": len(lista), "valor": _soma(lista),

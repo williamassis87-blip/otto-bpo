@@ -77,7 +77,7 @@
     {% if nota.fornecedor.homologado %}<span class="selo baixo">homologado</span>{% else %}<span class="selo medio">não homologado</span>{% endif %}</p></div>
   <div class="painel"><h2>Destinatário</h2>
     <p><strong>{{ nota.destinatario_razao_social or '—' }}</strong><br>{{ nota.destinatario_cnpj|documento }}<br>
-    {% if nota.restaurante %}<span class="selo baixo">{{ nota.restaurante.nome }}</span>{% else %}<span class="selo critico">restaurante não identificado</span>{% endif %}</p></div>
+    {% if nota.restaurante %}<span class="selo baixo">{{ nota.restaurante.nome }}</span>{% else %}<span class="selo critico">empresa não identificada</span>{% endif %}</p></div>
 </section>
 
 <section class="painel">
