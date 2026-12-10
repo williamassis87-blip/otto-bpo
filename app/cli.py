@@ -64,6 +64,30 @@ def init_db(eng=engine, quiet: bool = False) -> None:
             conexao.execute(text((SQL_DIR / "audit_imutavel.sql").read_text(encoding="utf-8")))
     if not quiet:
         print("Banco de dados inicializado (migrações aplicadas).")
+    _admin_inicial(eng)
+
+
+def _admin_inicial(eng) -> None:
+    """Primeira implantação sem terminal interativo (ex.: Railway): cria o administrador a partir de
+    ADMIN_INICIAL_EMAIL / ADMIN_INICIAL_SENHA, SOMENTE se ainda não existir nenhum usuário.
+    Depois do primeiro acesso, crie seu usuário pessoal, desative este e remova as variáveis."""
+    import os
+
+    from sqlalchemy.orm import Session
+
+    email = os.getenv("ADMIN_INICIAL_EMAIL", "").strip().lower()
+    senha = os.getenv("ADMIN_INICIAL_SENHA", "")
+    if not email or not senha:
+        return
+    with Session(eng) as db:
+        if db.execute(select(Usuario.id).limit(1)).first():
+            return
+        u = Usuario(email=email, nome="Administrador inicial", senha_hash=hash_senha(senha), perfil=Perfil.ADMIN)
+        db.add(u)
+        db.flush()
+        audit.registrar(db, "usuario.criado", None, "usuario", u.id, {"email": email, "perfil": "admin", "via": "admin_inicial"})
+        db.commit()
+        print(f"Administrador inicial {email} criado.")
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -40,3 +40,20 @@ def test_init_db_idempotente(engine):
     init_db(engine, quiet=True)
     with engine.connect() as conn:
         assert conn.execute(text("SELECT count(*) FROM alembic_version")).scalar() == 1
+
+
+def test_admin_inicial_so_quando_nao_ha_usuarios(engine, monkeypatch):
+    from sqlalchemy.orm import Session
+
+    from app.config import _url_banco
+    from app.models import Usuario
+
+    assert _url_banco("postgres://u:s@h:5432/db") == "postgresql+psycopg://u:s@h:5432/db"
+    assert _url_banco("postgresql+psycopg://u@h/db") == "postgresql+psycopg://u@h/db"
+    monkeypatch.setenv("ADMIN_INICIAL_EMAIL", "Admin@Exemplo.com.br")
+    monkeypatch.setenv("ADMIN_INICIAL_SENHA", "SenhaInicial#2026")
+    init_db(engine, quiet=True)
+    init_db(engine, quiet=True)
+    with Session(engine) as db:
+        usuarios = db.query(Usuario).all()
+    assert [(u.email, u.perfil.value) for u in usuarios] == [("admin@exemplo.com.br", "admin")]

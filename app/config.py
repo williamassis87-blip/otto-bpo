@@ -22,6 +22,14 @@ def _load_dotenv(path: Path) -> None:
 _load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 
+def _url_banco(url: str) -> str:
+    """Provedores (Railway, Heroku...) entregam postgres:// ou postgresql://; o driver usado é o psycopg 3."""
+    for prefixo in ("postgres://", "postgresql://"):
+        if url.startswith(prefixo):
+            return "postgresql+psycopg://" + url[len(prefixo):]
+    return url
+
+
 def _bool(name: str, default: bool) -> bool:
     return os.getenv(name, str(default)).lower() in {"1", "true", "yes", "sim"}
 
@@ -30,8 +38,8 @@ def _bool(name: str, default: bool) -> bool:
 class Settings:
     app_name: str = "BPO IMPORTADOR INTELIGENTE"
     database_url: str = field(
-        default_factory=lambda: os.getenv(
-            "DATABASE_URL", "postgresql+psycopg://bpo:bpo@localhost:5432/bpo_importador"
+        default_factory=lambda: _url_banco(
+            os.getenv("DATABASE_URL", "postgresql+psycopg://bpo:bpo@localhost:5432/bpo_importador")
         )
     )
     secret_key: str = field(default_factory=lambda: os.getenv("SECRET_KEY", ""))
