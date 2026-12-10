@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block cabecalho %}Produtividade do agente{% endblock %}
+{% block conteudo %}
+{% set ag = m.agente %}
+<div class="barra-periodo">
+  <span class="status-agente {{ 'ok' if ag.ativo else 'parado' }}">{{ '● Agente ativo' if ag.ativo else '● Agente parado' }}</span>
+  <small>{% if ag.ultima %}último ciclo há {{ ag.minutos_desde_ultimo_ciclo }} min ({{ ag.ultima.processados }} item(ns), {{ ag.ultima.erros }} erro(s)){% else %}nenhum ciclo registrado — inicie o serviço <code>agente</code>{% endif %}</small>
+  <nav class="periodos">{% for p in periodos %}<a class="{{ 'ativo' if p == m.periodo }}" href="?periodo={{ p }}">{{ {'24h': 'Últimas 24h', '7d': '7 dias', '30d': '30 dias'}[p] }}</a>{% endfor %}</nav>
+</div>
+
+<section class="cards kpis">
+  <div class="card"><span>Notas processadas por hora</span>
+    <strong>{{ m.notas_por_hora|numero(1) if m.notas_por_hora is not none else '—' }}</strong>
+    <small>{{ m.notas }} nota(s) no período · pico {{ m.pico_por_hora }}/h{% if m.capacidade_por_hora %} · capacidade de leitura e análise ≈ {{ m.capacidade_por_hora|numero(0) }}/h por agente{% endif %}</small></div>
+  <div class="card ok"><span>Processadas sem intervenção</span>
+    <strong>{{ (m.pct_sem_intervencao|numero(1)) ~ '%' if m.pct_sem_intervencao is not none else '—' }}</strong>
+    <small>{{ m.sem_intervencao }} sem · {{ m.com_intervencao }} com exceção (tratada ou aguardando pessoa)</small></div>
+  <div class="card"><span>Tempo médio por nota</span>
+    <strong>{{ (m.tempo_medio_ms|numero(0)) ~ ' ms' if m.tempo_medio_ms is not none else '—' }}</strong>
+    <small>trabalho do agente{% if m.tempo_medio_ciclo_horas is not none %} · ciclo completo {{ m.tempo_medio_ciclo_horas|numero(1) }} h ({{ m.concluidas }} concluída(s)){% endif %}</small></div>
+  <div class="card {{ 'perigo' if m.pct_erros and m.pct_erros >= 5 else 'alerta-card' if m.pct_erros else 'ok' }}"><span>Erros</span>
+    <strong>{{ (m.pct_erros|numero(1)) ~ '%' if m.pct_erros is not none else '—' }}</strong>
+    <small>{{ m.erros.total }} de {{ m.erros.arquivos_recebidos }} arquivo(s) recebido(s)</small></div>
+  <a class="card {{ 'perigo' if m.pendencias.excecoes else 'ok' }}" href="/conferencia"><span>Pendentes de intervenção humana</span>
+    <strong>{{ m.pendencias.excecoes }}</strong>
+    <small>{% if m.pendencias.excecao_mais_antiga_horas is not none %}mais antiga há {{ m.pendencias.excecao_mais_antiga_horas|numero(1) }} h{% else %}nenhuma exceção aberta{% endif %}</small></a>
+</section>
+
+<section class="grade-2">
+  <div class="painel">
+    <h2>Onde está cada nota agora</h2>
+    <table><tbody>
+      <tr><td>Exceções (quarentena)</td><td class="num"><a href="/conferencia">{{ m.pendencias.quarentena }}</a></td><td><span class="selo critico">pessoa</span></td></tr>
+      <tr><td>Lançamentos rejeitados ou incertos no Asura</td><td class="num">{{ m.pendencias.lancamentos_com_problema }}</td><td><span class="selo critico">pessoa</span></td></tr>
+      <tr><td>Aguardando confirmação do restaurante</td><td class="num"><a href="/notas?status=aguardando_restaurante">{{ m.pendencias.aguardando_restaurante }}</a></td><td><span class="selo medio">aprovação obrigatória</span></td></tr>
+      <tr><td>Aguardando aprovação do BPO</td><td class="num"><a href="/notas?status=aguardando_bpo">{{ m.pendencias.aguardando_bpo }}</a></td><td><span class="selo medio">aprovação obrigatória</span></td></tr>
+      <tr><td>Na fila do agente (análise ou entrada no Asura)</td><td class="num">{{ m.pendencias.na_fila_do_agente }}</td><td><span class="selo baixo">automático</span></td></tr>
+    </tbody></table>
+    {% if m.pendencias.aprovadas_aguardando_asura %}<p class="nota-info">{{ m.pendencias.aprovadas_aguardando_asura }} nota(s) aprovada(s) aguardando o conector do Asura.</p>{% endif %}
+  </div>
+  <div class="painel">
+    <h2>Composição dos erros</h2>
+    <table><tbody>
+      <tr><td>Arquivos ilegíveis ou inválidos</td><td class="num">{{ m.erros.arquivos_ilegiveis }}</td></tr>
+      <tr><td>Falhas técnicas do agente (etapas, SEFAZ)</td><td class="num">{{ m.erros.falhas_tecnicas }}</td></tr>
+      <tr><td>Lançamentos rejeitados/incertos no Asura</td><td class="num">{{ m.erros.lancamentos_com_problema }}</td></tr>
+      <tr><td>Erros de decisão <small>(passou sem quarentena e foi bloqueada depois)</small></td><td class="num">{{ m.erros.erros_de_decisao }}</td></tr>
+      <tr><td><small>Duplicados recusados (não é erro)</small></td><td class="num"><small>{{ m.erros.duplicados }}</small></td></tr>
+    </tbody></table>
+  </div>
+</section>
+
+<section class="grade-2">
+  <div class="painel">
+    <h2>Intervenções humanas no período</h2>
+    <table><tbody>
+    {% for tipo, qtd in m.intervencoes_por_tipo %}<tr><td>{{ tipo }}</td><td class="num">{{ qtd }}</td></tr>
+    {% else %}<tr><td class="vazio">Nenhuma intervenção no período.</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+  <div class="painel">
+    <h2>Canais de entrada</h2>
+    <table><tbody>
+    {% for canal, qtd in m.por_canal %}<tr><td>{{ canal }}</td><td class="num">{{ qtd }}</td></tr>
+    {% else %}<tr><td class="vazio">Nenhuma nota no período.</td></tr>{% endfor %}
+    </tbody></table>
+    {% if m.pct_canal_automatico is not none %}<p class="nota-info">{{ m.pct_canal_automatico|numero(1) }}% chegaram por canal automático (pasta, e-mail, API, WhatsApp); upload manual é trabalho humano.</p>{% endif %}
+  </div>
+</section>
+
+<section class="painel">
+  <h2>Últimos ciclos do agente</h2>
+  {% if ag.etapas_ultimo_ciclo %}
+  <div class="tabela-rolagem"><table><thead><tr><th>Etapa (último ciclo)</th><th class="num">Itens</th><th class="num">Erros</th><th class="num">Tempo</th><th>Situação</th></tr></thead><tbody>
+  {% for e in ag.etapas_ultimo_ciclo %}<tr><td>{{ e.etapa }}</td><td class="num">{{ e.processados }}</td><td class="num">{{ e.erros }}</td><td class="num">{{ e.ms }} ms</td>
+    <td>{% if e.pulada %}<span class="selo">pulada</span>{% elif e.erros %}<span class="selo critico">com erro</span>{% else %}<span class="selo baixo">ok</span>{% endif %} <small>{{ e.mensagem }}</small></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% endif %}
+  <div class="tabela-rolagem"><table><thead><tr><th>Ciclo</th><th>Início</th><th class="num">Itens</th><th class="num">Erros</th><th>Servidor</th></tr></thead><tbody>
+  {% for ex in ag.execucoes %}<tr><td>#{{ ex.id }}</td><td>{{ ex.iniciada_em|data_hora }}</td><td class="num">{{ ex.processados }}</td><td class="num">{{ ex.erros }}</td><td><small>{{ ex.host }}</small></td></tr>
+  {% else %}<tr><td colspan="5" class="vazio">Nenhum ciclo registrado.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<details class="painel definicoes"><summary>Como cada indicador é calculado</summary>
+  <ul>
+    <li><strong>Notas por hora</strong>: notas recebidas e processadas pelo agente (leitura + BPO Guard) no período ÷ horas do período. Capacidade = 3.600.000 ms ÷ tempo médio de trabalho automático por nota, por agente (não inclui espera por SEFAZ/Asura além do tempo medido).</li>
+    <li><strong>Sem intervenção</strong>: notas em que nenhuma pessoa tratou exceção e que não estão esperando uma (quarentena, lançamento rejeitado ou incerto). Confirmação do restaurante e aprovação do BPO são obrigatórias por regra e não contam.</li>
+    <li><strong>Tempo médio</strong>: trabalho automático do agente por nota. O ciclo completo (recepção → lançada ou bloqueada) inclui a espera pelas pessoas.</li>
+    <li><strong>Erros</strong>: arquivos ilegíveis + falhas técnicas + lançamentos rejeitados/incertos + erros de decisão, sobre os arquivos recebidos no período.</li>
+    <li><strong>Pendentes de intervenção</strong>: situação agora — notas em quarentena e lançamentos rejeitados ou incertos.</li>
+  </ul>
+</details>
+{% endblock %}

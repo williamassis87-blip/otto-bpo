@@ -25,6 +25,7 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from app import audit
+from app.agente import intervencoes
 from app.guard.catalogo import tipo
 from app.models import (
     NIVEIS_QUARENTENA,
@@ -136,6 +137,7 @@ def reclassificar(nota: NotaFiscal) -> StatusNota:
         return nota.status
     if exige_quarentena and nota.status in STATUS_QUE_VOLTAM_A_QUARENTENA:
         nota.status = StatusNota.QUARENTENA
+        nota.passou_quarentena = True
     elif nota.status == StatusNota.RECEBIDA:
         nota.status = StatusNota.AGUARDANDO_RESTAURANTE
     return nota.status
@@ -248,6 +250,7 @@ def resolver_ocorrencia(
     ocorrencia.resolvida_por_id = usuario.id
     ocorrencia.resolvida_em = agora()
     ocorrencia.justificativa = texto
+    intervencoes.registrar(db, nota, usuario, intervencoes.RESOLVER_OCORRENCIA, ocorrencia.codigo)
     db.flush()
     nota.nivel_risco = nivel_maximo(o.nivel for o in nota.ocorrencias if not o.resolvida)
     audit.registrar(
@@ -273,6 +276,7 @@ def liberar_quarentena(db: Session, nota: NotaFiscal, usuario: Usuario, ip: str 
     _exigir_perfil(usuario)
     if nota.status != StatusNota.QUARENTENA:
         raise GuardErro("A nota não está em quarentena.")
+    intervencoes.registrar(db, nota, usuario, intervencoes.LIBERAR_QUARENTENA)
     analise = analisar(db, nota, usuario, motivo="liberacao_quarentena", ip=ip)
     pendencias = [o for o in nota.ocorrencias if not o.resolvida and o.nivel in NIVEIS_QUARENTENA]
     if pendencias or nota.restaurante_id is None:
@@ -301,6 +305,8 @@ def bloquear_nota(db: Session, nota: NotaFiscal, usuario: Usuario, motivo: str, 
     nota.bloqueada_por_id = usuario.id
     nota.bloqueada_em = agora()
     nota.motivo_bloqueio = texto
+    nota.concluida_em = nota.bloqueada_em
+    intervencoes.registrar(db, nota, usuario, intervencoes.BLOQUEAR_NOTA, texto)
     audit.registrar(db, "guard.nota_bloqueada", usuario, "nota_fiscal", nota.id,
                     {"status_anterior": anterior.value, "motivo": texto}, ip)
     return nota

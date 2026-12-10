@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import time
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import PurePath
@@ -206,6 +207,7 @@ def importar_arquivo(
     """Importa um único XML. Cada arquivo usa um savepoint próprio: um erro não
     derruba o lote inteiro."""
     nome = nome[:300]
+    inicio = time.perf_counter()
     digest = sha256(conteudo) if conteudo else None
     resultado: ResultadoArquivo
 
@@ -275,6 +277,7 @@ def importar_arquivo(
         xml = XmlArquivo(sha256=digest, tamanho_bytes=len(conteudo), conteudo=conteudo)
         db.add(xml)
         nota = _registrar_nota(db, dados, xml, origem, usuario, ip)
+        nota.processamento_ms = max(1, round((time.perf_counter() - inicio) * 1000))
         savepoint.commit()
     except IntegrityError:
         savepoint.rollback()

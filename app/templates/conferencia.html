@@ -13,6 +13,16 @@
   Enquanto isso, a situação oficial das notas fica "não verificada" e elas não podem ser aprovadas pelo BPO.</div>
 {% endif %}
 
+{% if lancamentos %}
+<section class="painel">
+  <h2>Lançamentos no Asura com problema</h2>
+  <table><thead><tr><th>Nota</th><th>Situação</th><th>Erro</th><th>Última tentativa</th></tr></thead><tbody>
+  {% for l in lancamentos %}<tr><td><a href="/notas/{{ l.nota_id }}">{{ l.nota.numero }} / {{ l.nota.serie }}</a></td>
+    <td><span class="selo critico">{{ l.status.value }}</span></td><td>{{ l.erro or '—' }}</td><td>{{ l.ultima_tentativa_em|data_hora }}</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endif %}
+
 <section class="grade-conferencia">
   <div class="painel">
     <h2>Fila de quarentena {% if nivel or codigo %}<a class="chip" href="/conferencia">{{ ('Risco ' ~ nivel) if nivel }}{{ titulo_ocorrencia(codigo) if codigo }} ×</a>{% endif %}</h2>

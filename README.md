@@ -1,10 +1,22 @@
 # BPO IMPORTADOR INTELIGENTE + BPO GUARD
 
-Sistema web para receber, ler, conferir e encaminhar para aprovação as NF-e (XML) dos
-restaurantes atendidos pelo BPO, **antes** de qualquer lançamento no Asura (Colibri).
+**Funcionário digital** para a entrada de notas de compra dos restaurantes atendidos pelo BPO.
+O agente operacional recebe as NF-e (XML) em volume, lê, confere, prepara e executa a entrada no
+Asura (Colibri). Pessoas atuam só nas exceções e nas aprovações que exigem responsabilidade humana.
 
 > **Regra inegociável:** nenhuma nota é lançada no Asura sem confirmação do restaurante,
-> validação fiscal e aprovação independente do BPO. O sistema nunca lança nada sozinho.
+> validação fiscal e aprovação independente do BPO. Depois delas, quem lança é o agente.
+
+## Agente operacional e produtividade
+
+- `python -m app.cli agente` (serviço `agente` no docker-compose) roda em ciclo contínuo: coleta da pasta
+  e do e-mail → BPO Guard → consulta SEFAZ → entrada no Asura das notas aprovadas. Cada ciclo fica registrado.
+- Tela **Produtividade** (e `GET /api/v1/metricas`): notas processadas por hora, % sem intervenção humana,
+  tempo médio por nota, % de erros e pendentes de intervenção, com a definição de cada indicador.
+- Toda ação humana numa nota (resolver, liberar, bloquear, reanalisar, tratar lançamento) é registrada como
+  intervenção. Confirmação do restaurante e aprovação do BPO não contam: são exigência do processo.
+- Entrada no Asura: esteira pronta e idempotente (nunca lança duas vezes, reconcilia em caso de dúvida).
+  **Falta o conector** da forma de integração escolhida — veja `docs/integracao-asura.md`.
 
 ## O que já funciona (Fases 1, 2 e 3)
 
@@ -72,7 +84,9 @@ Depois importe a pasta `samples/xml` pela tela **Importar XML**. Duas notas segu
 ## Canais automáticos
 
 ```bash
-python -m app.cli monitorar-pasta --intervalo 30   # pasta WATCH_DIR
+python -m app.cli agente                           # agente operacional (inclui pasta, e-mail, SEFAZ e Asura)
+python -m app.cli agente --uma-vez                 # um ciclo, com o resumo de cada etapa
+python -m app.cli monitorar-pasta --intervalo 30   # só a pasta WATCH_DIR
 python -m app.cli buscar-email                     # agende no cron, ex.: a cada 5 min
 python -m app.cli verificar-auditoria              # confere a cadeia de hashes
 python -m app.cli consultar-sefaz                  # BPO Guard: situação na SEFAZ (cron a cada 10-15 min; exige certificado)
@@ -86,6 +100,7 @@ git pull && docker compose up -d --build
 docker compose exec web python -m app.cli init-db                  # aplica as migrações (marca o banco antigo na revisão 0001)
 docker compose exec web python -m app.cli guard-analisar --pendentes   # passa as notas antigas pelo BPO Guard
 ```
+O serviço `coletor-pasta` foi substituído pelo serviço `agente` (`docker compose up -d --remove-orphans`).
 Faça backup antes (`scripts/backup.sh`).
 
 ## Testes automatizados
@@ -121,9 +136,13 @@ app/
   guard/regras.py      regras antifraude e fiscais
   guard/catalogo.py    códigos de ocorrência (impeditiva / superável / só o sistema)
   guard/sefaz.py       consulta oficial NFeConsultaProtocolo4
+  agente/ciclo.py      agente operacional: etapas do ciclo
+  agente/intervencoes.py  registro de intervenções humanas
+  integracoes/asura.py esteira de entrada no Asura (portão, idempotência, reconciliação)
+  services/metricas.py indicadores de produtividade
   routers/web.py routers/api.py
   templates/ static/
-migrations/            migrações Alembic (0001 = esquema das Fases 1-2, 0002 = BPO Guard)
+migrations/            migrações Alembic (0001 = Fases 1-2, 0002 = BPO Guard, 0003 = agente operacional)
 sql/audit_imutavel.sql triggers de imutabilidade
 docs/                  especificação original, integração Asura e SEFAZ
 tests/                 testes automatizados

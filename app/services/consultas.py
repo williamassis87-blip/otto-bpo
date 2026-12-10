@@ -137,7 +137,7 @@ def obter_nota(db: Session, usuario: Usuario, nota_id: int) -> NotaFiscal | None
             selectinload(NotaFiscal.ocorrencias).selectinload(Ocorrencia.resolvida_por),
             selectinload(NotaFiscal.restaurante), selectinload(NotaFiscal.fornecedor),
             selectinload(NotaFiscal.consultas_sefaz), selectinload(NotaFiscal.quarentena_liberada_por),
-            selectinload(NotaFiscal.bloqueada_por),
+            selectinload(NotaFiscal.bloqueada_por), selectinload(NotaFiscal.lancamento),
         )
     ).scalar_one_or_none()
 
@@ -173,5 +173,12 @@ def fila_conferencia(db: Session, usuario: Usuario, nivel: str | None = None, co
                .group_by(NotaFiscal.nivel_risco), usuario)
     ).all())
     por_nivel = {(k.value if k else "baixo"): v for k, v in por_nivel_enum.items()}
-    return {"notas": notas, "por_codigo": por_codigo, "por_nivel": por_nivel,
+    from app.models import LancamentoAsura, StatusLancamento
+
+    lancamentos = db.execute(
+        escopo(select(LancamentoAsura).join(NotaFiscal)
+               .where(LancamentoAsura.status.in_((StatusLancamento.REJEITADO, StatusLancamento.INCERTO)))
+               .options(selectinload(LancamentoAsura.nota)), usuario)
+    ).scalars().all()
+    return {"notas": notas, "por_codigo": por_codigo, "por_nivel": por_nivel, "lancamentos": lancamentos,
             "total_quarentena": sum(por_nivel.values())}

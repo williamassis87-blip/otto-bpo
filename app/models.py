@@ -238,6 +238,13 @@ class NotaFiscal(Base):
     bloqueada_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     bloqueada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     motivo_bloqueio: Mapped[str | None] = mapped_column(Text)
+
+    # Agente operacional / produtividade
+    processamento_ms: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # trabalho automático
+    intervencoes_humanas: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # exceções tratadas
+    primeira_intervencao_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    passou_quarentena: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    concluida_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)  # lançada ou bloqueada
     origem: Mapped[OrigemImportacao] = mapped_column(Enum(OrigemImportacao, native_enum=False, length=20))
     importado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     importado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, index=True)
@@ -252,6 +259,7 @@ class NotaFiscal(Base):
     consultas_sefaz: Mapped[list[ConsultaSefaz]] = relationship(
         back_populates="nota", order_by="ConsultaSefaz.id.desc()"
     )
+    lancamento: Mapped[LancamentoAsura | None] = relationship(back_populates="nota", uselist=False)
     quarentena_liberada_por: Mapped[Usuario | None] = relationship(foreign_keys=[quarentena_liberada_por_id])
     bloqueada_por: Mapped[Usuario | None] = relationship(foreign_keys=[bloqueada_por_id])
 
@@ -405,3 +413,70 @@ class AuditLog(Base):
     ip: Mapped[str | None] = mapped_column(String(64))
     hash_anterior: Mapped[str] = mapped_column(String(64))
     hash: Mapped[str] = mapped_column(String(64), unique=True)
+
+
+class Intervencao(Base):
+    """Ação humana sobre uma nota que o agente não conseguiu resolver sozinho (exceção).
+
+    Aprovações obrigatórias (confirmação do restaurante e aprovação do BPO) NÃO
+    entram aqui: elas são exigência do processo, não falta de automação.
+    Somente inclusão (trigger no PostgreSQL).
+    """
+
+    __tablename__ = "intervencoes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    nota_id: Mapped[int] = mapped_column(ForeignKey("notas_fiscais.id"), index=True)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    tipo: Mapped[str] = mapped_column(String(40), index=True)  # ver app/agente/intervencoes.py
+    detalhe: Mapped[str | None] = mapped_column(String(300))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, index=True)
+
+    usuario: Mapped[Usuario | None] = relationship()
+
+
+class ExecucaoAgente(Base):
+    """Um ciclo do agente operacional (coleta, análise, SEFAZ, lançamentos)."""
+
+    __tablename__ = "execucoes_agente"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    iniciada_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, index=True)
+    finalizada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    host: Mapped[str | None] = mapped_column(String(100))
+    etapas: Mapped[str | None] = mapped_column(Text)  # JSON: [{etapa, processados, erros, ms, mensagem}]
+    processados: Mapped[int] = mapped_column(Integer, default=0)
+    erros: Mapped[int] = mapped_column(Integer, default=0)
+    sucesso: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class StatusLancamento(str, enum.Enum):
+    PENDENTE = "pendente"  # pronto para enviar (ou reenviar após falha antes do envio)
+    ENVIANDO = "enviando"  # marcador gravado ANTES de chamar o Asura
+    LANCADO = "lancado"  # Asura confirmou (só aqui a nota vira LANCADA)
+    REJEITADO = "rejeitado"  # Asura recusou por regra de negócio: exceção para humano
+    ERRO = "erro"  # falha comprovadamente antes do envio: pode tentar de novo
+    INCERTO = "incerto"  # não se sabe se o Asura gravou: NUNCA reenviar sem reconciliar
+
+
+class LancamentoAsura(Base):
+    """Entrada da nota no Asura. Uma por nota (idempotência pela chave de acesso)."""
+
+    __tablename__ = "lancamentos_asura"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    nota_id: Mapped[int] = mapped_column(ForeignKey("notas_fiscais.id"), unique=True)
+    chave_acesso: Mapped[str] = mapped_column(String(44), unique=True)
+    status: Mapped[StatusLancamento] = mapped_column(
+        Enum(StatusLancamento, native_enum=False, length=20), default=StatusLancamento.PENDENTE, index=True
+    )
+    conector: Mapped[str | None] = mapped_column(String(60))
+    tentativas: Mapped[int] = mapped_column(Integer, default=0)
+    protocolo: Mapped[str | None] = mapped_column(String(100))
+    resposta: Mapped[str | None] = mapped_column(Text)
+    erro: Mapped[str | None] = mapped_column(Text)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    ultima_tentativa_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    concluido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    nota: Mapped[NotaFiscal] = relationship(back_populates="lancamento")

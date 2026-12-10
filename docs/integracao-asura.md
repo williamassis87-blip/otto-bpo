@@ -1,30 +1,68 @@
-# Integração com o Asura (Colibri) — Fase 6
+# Entrada de notas no Asura (Colibri) pelo agente operacional
 
-> Regra da especificação: **não simular uma API inexistente.** Este documento lista o
-> que precisa ser confirmado e as alternativas homologáveis. Nada aqui foi
-> implementado ainda, de propósito.
+O agente executa a entrada no Asura **sozinho, depois** da confirmação do restaurante e
+da aprovação do BPO. Tudo o que não depende do Asura já está pronto em
+`app/integracoes/asura.py`:
 
-## O que pedir ao Colibri antes de escrever código
+- **Portão de liberação** (`impedimentos_para_lancar`): verificado imediatamente antes
+  de cada envio. Hoje exige nota APROVADA, restaurante identificado, SEFAZ autorizada
+  e nenhuma ocorrência alta/crítica pendente. As Fases 4 e 5 acrescentam a dupla
+  aprovação por pessoas diferentes e os itens vinculados.
+- **Documento neutro** (`DocumentoEntrada`): fornecedor, restaurante, itens, valores,
+  XML original. Na Fase 5 ganha o produto do Asura e o fator de conversão por item.
+- **Execução idempotente**: um único lançamento por nota (chave única). O status
+  `ENVIANDO` é gravado **antes** de chamar o Asura. Se a resposta não chega ou o
+  processo cai, o lançamento fica `INCERTO` e **nunca é reenviado** sem reconciliar.
+- **Reconciliação**: no ciclo seguinte o agente pergunta ao Asura se a nota já entrou
+  (`consultar_por_chave`). Se o conector não souber consultar, vira exceção para uma
+  pessoa conferir no Asura e marcar "já entrou" ou "reenviar". Essa ação conta como
+  intervenção.
+- **Rejeição** pelo Asura (fornecedor sem cadastro, CFOP inválido…) vira exceção na
+  tela Conferência fiscal e conta nos indicadores.
+- **Escala**: cada nota é travada com `FOR UPDATE SKIP LOCKED`, então vários agentes
+  podem lançar em paralelo sem pegar a mesma nota.
 
-1. Existe API do Asura para **entrada de NF-e de compra** (nota de fornecedor)? Ambiente de homologação (sandbox)?
-2. Forma de autenticação (token por loja? OAuth? certificado?) e como obter credenciais por restaurante.
-3. Endpoints de **consulta** de fornecedores e produtos (para o cadastro inteligente da Fase 5).
-4. Como o Asura trata **duplicidade** (rejeita mesma chave? devolve protocolo?).
-5. Limites de requisição, formato de erro e protocolo/ID de retorno do lançamento.
-6. Termos de uso: integração de terceiro precisa de homologação/parceria formal?
+**Falta uma peça:** a classe que implementa `ConectorAsura` (`lancar` e
+`consultar_por_chave`) para a forma de integração escolhida. Enquanto ela não existe,
+`conector_padrao()` devolve `None`: a etapa `lancar_asura` aparece como "pulada" no
+painel e as notas aprovadas esperam na fila. Nada é simulado.
 
-## Alternativas, da melhor para a pior
+## Qual forma de integração (decisão do BPO)
 
-| Opção | Como funciona | Observação |
-|---|---|---|
-| **A. API oficial do Asura** | Após dupla aprovação, o sistema envia a nota aprovada, guarda protocolo e retorno. | Ideal. Depende de documentação e credenciais oficiais. |
-| **B. Importação de XML nativa do Asura** | O sistema entrega **só XMLs aprovados** numa pasta/caixa que o Asura já importa, ou o operador importa a partir de uma tela "Aprovadas – prontas para o Asura". | Funciona sem API; o lançamento continua sendo um ato humano registrado. |
-| **C. Arquivo no layout de importação do Asura** | Exportação CSV/planilha no formato que o Asura aceitar. | Depende do layout oficial. |
-| **D. Automação de tela (RPA)** | Robô clicando na interface do Asura. | **Não recomendado**: frágil, difícil de auditar e pode violar termos de uso. |
+| Opção | Como o agente executa | Automação | O que é preciso |
+|---|---|---|---|
+| **A. API oficial do Asura** | Chamada HTTP por nota; protocolo de volta; consulta por chave para reconciliar. | Total. É a única que reconcilia sozinha. | Documentação, credenciais por loja e ambiente de homologação (pedir ao Colibri). |
+| **B. Importação nativa de XML do Asura** | O agente entrega o XML aprovado onde o Asura importa (pasta, e-mail, FTP) e confirma lendo o retorno ou relatório do Asura. | Alta, se o Asura importa sem operador e gera retorno legível. | Saber se o Asura importa NF-e de entrada automaticamente e como ele trata produto ainda não vinculado. |
+| **C. Arquivo no layout de importação** | O agente gera o arquivo (CSV/TXT) no layout do Asura. | Média: costuma exigir alguém para importar e conferir. | Layout oficial e regra de produto/unidade. |
+| **D. Automação de tela (RPA)** | Robô usa a mesma tela que o funcionário usa hoje. | Total, mas frágil (muda quando a tela muda) e a reconciliação é por leitura de tela. | Acesso a um ambiente de testes do Asura, roteiro gravado do lançamento manual, aceite dos termos de uso do Colibri. Só se A e B não existirem. |
 
-## Requisitos que valem para qualquer opção
+Para escolher (e para implementar qualquer uma), é preciso saber:
 
-- Só notas com status `aprovada` (restaurante confirmou + BPO aprovou, pessoas diferentes) podem sair.
-- Idempotência pela chave de acesso: nunca enviar a mesma nota duas vezes.
-- Registrar protocolo, data/hora, usuário que disparou e resposta completa do Asura no `audit_log`.
-- Status `lancada` só é gravado depois do retorno de sucesso do Asura.
+1. Como o funcionário lança hoje? Digitação item a item ou "importar XML" de uma tela do Asura?
+2. O Colibri oferece API ou importação automática para **entrada de NF-e de compra**? Tem homologação/sandbox?
+3. Como o Asura identifica fornecedor e produto (código próprio? CNPJ? EAN?) e o que acontece quando o produto do XML não existe nele?
+4. O Asura recusa a mesma chave duas vezes? Devolve protocolo ou ID da entrada? Dá para consultar por chave?
+5. Credenciais: uma por restaurante (loja) ou uma do BPO para todas?
+6. Integração de terceiros exige parceria ou homologação formal com o Colibri?
+
+## Como plugar o conector
+
+```python
+class ConectorAsuraApi:            # app/integracoes/asura_api.py (exemplo de estrutura)
+    nome = "asura-api"
+    def lancar(self, doc: DocumentoEntrada) -> RetornoAsura: ...
+    def consultar_por_chave(self, chave: str) -> RetornoAsura | None: ...
+
+def conector_padrao():             # app/integracoes/asura.py
+    return ConectorAsuraApi(...) if settings.asura_configurado else None
+```
+
+Regras para quem implementar:
+- Devolver `NAO_ENVIADO` **só** quando houver certeza de que nada chegou ao Asura (ex.:
+  falha de DNS antes de conectar). Timeout, conexão caída no meio, HTTP 5xx depois do
+  envio: `INDETERMINADO`.
+- `REJEITADO` para recusas de negócio, com a mensagem do Asura (vai para a pessoa
+  que trata a exceção).
+- Guardar a resposta bruta em `resposta_bruta` (fica no lançamento como evidência).
+- Testar primeiro no ambiente de homologação do Colibri, nunca contra a produção de
+  um restaurante.

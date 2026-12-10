@@ -83,3 +83,11 @@ textarea:focus{outline:2px solid #bcd9ee;border-color:var(--azul2)}
 .selo.sefaz-autorizada{background:#e2f5ed;color:#137a52}.selo.sefaz-cancelada,.selo.sefaz-denegada,.selo.sefaz-inexistente{background:#fbe0e2;color:#a3222a}
 .selo.sefaz-nao_verificada,.selo.sefaz-erro{background:#fdf2dc;color:#94650a}
 @media (max-width:900px){.grade-conferencia{grid-template-columns:1fr}}
+/* Agente operacional — produtividade */
+.barra-periodo{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}.barra-periodo small{color:var(--suave)}
+.status-agente{font-weight:600;font-size:14px}.status-agente.ok{color:#137a52}.status-agente.parado{color:#a3222a}
+.periodos{margin-left:auto;display:flex;gap:6px}.periodos a{padding:6px 12px;border:1px solid var(--borda);border-radius:20px;font-size:13px;background:#fff}
+.periodos a.ativo{background:var(--azul2);border-color:var(--azul2);color:#fff}
+.kpis{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.definicoes summary{cursor:pointer;font-weight:600}.definicoes ul{margin:10px 0 0;padding-left:18px;font-size:14px;line-height:1.6;color:var(--suave)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:#eef2f6;padding:1px 5px;border-radius:4px}

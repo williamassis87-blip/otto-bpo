@@ -26,10 +26,16 @@ CREATE TRIGGER trg_xml_arquivos_imutavel
 
 -- Recomendação de produção: a aplicação conecta com um usuário SEM permissão
 -- de ALTER/DROP/TRIGGER. Só o DBA (dono das tabelas) pode remover os triggers.
---   REVOKE UPDATE, DELETE, TRUNCATE ON audit_log, xml_arquivos, consultas_sefaz FROM bpo_app;
+--   REVOKE UPDATE, DELETE, TRUNCATE ON audit_log, xml_arquivos, consultas_sefaz, intervencoes FROM bpo_app;
 
 -- Fase 3: histórico de consultas à SEFAZ (evidência da situação fiscal).
 DROP TRIGGER IF EXISTS trg_consultas_sefaz_imutavel ON consultas_sefaz;
 CREATE TRIGGER trg_consultas_sefaz_imutavel
     BEFORE UPDATE OR DELETE ON consultas_sefaz
+    FOR EACH ROW EXECUTE FUNCTION bpo_bloquear_alteracao();
+
+-- Agente operacional: registro de intervenções humanas (base das métricas).
+DROP TRIGGER IF EXISTS trg_intervencoes_imutavel ON intervencoes;
+CREATE TRIGGER trg_intervencoes_imutavel
+    BEFORE UPDATE OR DELETE ON intervencoes
     FOR EACH ROW EXECUTE FUNCTION bpo_bloquear_alteracao();

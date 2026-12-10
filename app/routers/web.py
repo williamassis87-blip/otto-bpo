@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import audit, guard
+from app.agente import intervencoes
 from app.auth import (
     autenticar,
     exigir,
@@ -31,7 +32,7 @@ from app.models import (
     Usuario,
 )
 from app.security import hash_senha
-from app.services import consultas
+from app.services import consultas, metricas
 from app.services.importacao import ArquivoRecusado, importar_lote
 from app.web_utils import templates
 
@@ -49,6 +50,7 @@ MENU = [
     ("fornecedores", "Fornecedores", "/fornecedores", LEITURA_AMPLA, None),
     ("produtos", "Produtos", "/em-breve/produtos", LEITURA_AMPLA, 5),
     ("restaurantes", "Restaurantes", "/restaurantes", LEITURA_AMPLA, None),
+    ("produtividade", "Produtividade", "/produtividade", LEITURA_AMPLA, None),
     ("relatorios", "Relatórios", "/em-breve/relatorios", LEITURA_AMPLA, 7),
     ("auditoria", "Auditoria", "/auditoria", (Perfil.ADMIN, Perfil.AUDITOR), None),
     ("configuracoes", "Configurações", "/configuracoes", (Perfil.ADMIN,), None),
@@ -240,6 +242,7 @@ def reanalisar(nota_id: int, request: Request, db: Session = Depends(get_db),
     if not nota:
         return render(request, "erro.html", usuario, mensagem="Nota não encontrada.")
     r = guard.analisar(db, nota, usuario, motivo="reanalise_manual", ip=ip_cliente(request))
+    intervencoes.registrar(db, nota, usuario, intervencoes.REANALISAR)
     db.commit()
     avisar(request, f"Reanálise concluída: {len(r.novas)} ocorrência(s) nova(s), {len(r.superadas)} superada(s). "
                     f"Status: {nota.status_label}.")
@@ -254,6 +257,7 @@ def consultar_sefaz(nota_id: int, request: Request, db: Session = Depends(get_db
         return render(request, "erro.html", usuario, mensagem="Nota não encontrada.")
     try:
         guard.consultar_nota(db, nota, usuario=usuario, ip=ip_cliente(request))
+        intervencoes.registrar(db, nota, usuario, intervencoes.CONSULTAR_SEFAZ)
         db.commit()
         avisar(request, f"SEFAZ consultada: {nota.sefaz_label}.", "ok" if nota.sefaz_situacao.value == "autorizada"
                else "erro")
@@ -310,6 +314,34 @@ def _reanalisar_abertas(db: Session, usuario: Usuario, request: Request, filtro,
     for nota in notas:
         guard.analisar(db, nota, usuario, motivo=motivo, ip=ip_cliente(request))
     return len(notas)
+
+
+@router.post("/notas/{nota_id}/lancamento", dependencies=[Depends(verificar_csrf)])
+def tratar_lancamento(nota_id: int, request: Request, acao: str = Form(""), observacao: str = Form(""),
+                      db: Session = Depends(get_db), usuario: Usuario = Depends(exigir(*GESTAO))):
+    from app.integracoes import asura
+
+    nota = _nota_gestao(db, usuario, nota_id)
+    if not nota or not nota.lancamento:
+        return render(request, "erro.html", usuario, mensagem="Lançamento não encontrado.")
+    try:
+        asura.tratar_lancamento(db, nota.lancamento, usuario, acao, observacao)
+        db.commit()
+        avisar(request, "Lançamento tratado." if acao == "reenviar" else "Nota marcada como lançada no Asura.")
+    except guard.GuardErro as exc:
+        db.rollback()
+        avisar(request, str(exc), "erro")
+    return redirect(f"/notas/{nota_id}")
+
+
+# ---------------------------------------------------------------- produtividade do agente
+@router.get("/produtividade", response_class=HTMLResponse)
+def produtividade(request: Request, periodo: str = "24h", db: Session = Depends(get_db),
+                  usuario: Usuario = Depends(exigir(*LEITURA_AMPLA))):
+    if periodo not in metricas.PERIODOS:
+        periodo = "24h"
+    return render(request, "produtividade.html", usuario, "produtividade", m=metricas.calcular(db, periodo),
+                  periodos=list(metricas.PERIODOS))
 
 
 # ---------------------------------------------------------------- fornecedores

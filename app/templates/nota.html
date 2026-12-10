@@ -117,6 +117,26 @@
     <p class="nota-info">Protocolo dentro do XML não prova a situação atual: vale a consulta oficial à SEFAZ.</p></div>
 </section>
 
+{% if nota.lancamento %}{% set l = nota.lancamento %}
+<section class="painel">
+  <h2>Entrada no Asura</h2>
+  <dl class="totais">
+    <dt>Situação</dt><dd><span class="selo {{ 'baixo' if l.status.value == 'lancado' else 'critico' if l.status.value in ('rejeitado', 'incerto') else 'medio' }}">{{ l.status.value }}</span></dd>
+    <dt>Conector</dt><dd>{{ l.conector or '—' }}</dd><dt>Tentativas</dt><dd>{{ l.tentativas }}</dd>
+    <dt>Protocolo</dt><dd>{{ l.protocolo or '—' }}</dd><dt>Última tentativa</dt><dd>{{ l.ultima_tentativa_em|data_hora }}</dd>
+  </dl>
+  {% if l.erro %}<p class="alerta erro">{{ l.erro }}</p>{% endif %}
+  {% if pode_conferir and l.status.value in ('rejeitado', 'incerto', 'erro') %}
+  <form method="post" action="/notas/{{ nota.id }}/lancamento" class="oc-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <textarea name="observacao" required minlength="{{ justificativa_minima }}" rows="2" placeholder="O que foi verificado no Asura / o que foi corrigido (mín. {{ justificativa_minima }} caracteres)"></textarea>
+    <div class="acoes-guard"><button class="btn" name="acao" value="reenviar">Conferi que NÃO entrou: reenviar</button>
+      <button class="btn primario" name="acao" value="ja_lancada">Conferi que JÁ entrou no Asura</button></div>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
 {% if nota.consultas_sefaz %}
 <section class="painel">
   <h2>Consultas à SEFAZ</h2>

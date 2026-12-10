@@ -9,6 +9,7 @@
     python -m app.cli verificar-auditoria
     python -m app.cli guard-analisar [--pendentes | --abertas | --nota ID]
     python -m app.cli consultar-sefaz [--limite 200]
+    python -m app.cli agente [--uma-vez] [--intervalo 60]
 """
 from __future__ import annotations
 
@@ -89,6 +90,9 @@ def main(argv: list[str] | None = None) -> int:
     grupo.add_argument("--pendentes", action="store_true", help="notas com status 'recebida' (ex.: importadas antes da Fase 3)")
     grupo.add_argument("--abertas", action="store_true", help="todas as notas não bloqueadas e não lançadas")
     grupo.add_argument("--nota", type=int, help="uma nota específica")
+    ag = sub.add_parser("agente", help="Agente operacional: coleta, BPO Guard, SEFAZ e lançamentos no Asura")
+    ag.add_argument("--uma-vez", action="store_true", help="executa um único ciclo e sai")
+    ag.add_argument("--intervalo", type=int, default=60, help="segundos entre ciclos")
     c = sub.add_parser("consultar-sefaz", help="Consulta na SEFAZ as notas ainda não verificadas (agende no cron)")
     c.add_argument("--limite", type=int, default=200)
     args = p.parse_args(argv)
@@ -96,6 +100,20 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "init-db":
         init_db()
         return 0
+    if args.cmd == "agente":
+        from app.agente import ciclo
+
+        if not args.uma_vez:
+            ciclo.rodar(SessionLocal, args.intervalo)
+        ex = ciclo.executar_ciclo(SessionLocal)
+        if ex is None:
+            print("Outro ciclo do agente já está em execução.")
+            return 0
+        import json as _json
+        for etapa in _json.loads(ex.etapas):
+            situacao = "pulada" if etapa["pulada"] else f"{etapa['processados']} item(ns), {etapa['erros']} erro(s)"
+            print(f"{etapa['etapa']:<16} {situacao:<28} {etapa['ms']:>6} ms  {etapa['mensagem']}")
+        return 0 if ex.sucesso else 2
 
     with SessionLocal() as db:
         if args.cmd == "criar-admin":

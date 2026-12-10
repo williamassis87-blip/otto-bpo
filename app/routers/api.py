@@ -103,6 +103,21 @@ def dashboard(db: Session = Depends(get_db), usuario: Usuario = Depends(usuario_
     }
 
 
+@router.get("/metricas")
+def metricas_api(periodo: str = "24h", db: Session = Depends(get_db),
+                 usuario: Usuario = Depends(exigir(Perfil.ADMIN, Perfil.BPO, Perfil.AUDITOR))):
+    from app.services import metricas
+
+    m = metricas.calcular(db, periodo if periodo in metricas.PERIODOS else "24h")
+    ag = m.pop("agente")
+    ultima = ag["ultima"]
+    return {
+        **{k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in m.items()},
+        "agente": {"ativo": ag["ativo"], "minutos_desde_ultimo_ciclo": ag["minutos_desde_ultimo_ciclo"],
+                   "ultimo_ciclo_id": ultima.id if ultima else None, "etapas": ag["etapas_ultimo_ciclo"]},
+    }
+
+
 @router.get("/notas")
 def listar(status: str | None = None, restaurante_id: int | None = None, fornecedor_id: int | None = None,
            q: str | None = None, pagina: int = 1, db: Session = Depends(get_db),
