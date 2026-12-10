@@ -6,6 +6,7 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup, escape
 
 from app.config import settings
 from app.guard.catalogo import tipo as tipo_ocorrencia
@@ -57,6 +58,18 @@ def chave_formatada(chave: str) -> str:
 RISCO_LABEL = {NivelRisco.BAIXO: "Baixo", NivelRisco.MEDIO: "Médio", NivelRisco.ALTO: "Alto", NivelRisco.CRITICO: "Crítico"}
 PERFIL_LABEL = {Perfil.ADMIN: "Administrador", Perfil.BPO: "Analista BPO", Perfil.RESTAURANTE: "Restaurante", Perfil.AUDITOR: "Auditor"}
 
+def icone(nome: str, classe: str = "") -> Markup:
+    """Ícone Lucide do sprite /static/icones.svg (sem SVG inline repetido nas páginas)."""
+    nome = "".join(c for c in nome if c.isalnum() or c == "-")
+    return Markup(f'<svg class="icone-svg {escape(classe)}" aria-hidden="true" focusable="false">'
+                  f'<use href="/static/icones.svg#i-{nome}"></use></svg>')
+
+
+def iniciais(nome: str | None) -> str:
+    partes = [p for p in (nome or "?").split() if p]
+    return (partes[0][0] + (partes[-1][0] if len(partes) > 1 else "")).upper()
+
+
 templates = Jinja2Templates(directory=str(__import__("pathlib").Path(__file__).parent / "templates"))
 templates.env.filters.update(
     moeda=moeda, numero=numero, documento=documento, data_hora=data_hora, chave=chave_formatada
@@ -64,5 +77,5 @@ templates.env.filters.update(
 templates.env.globals.update(
     app_name=settings.app_name, STATUS_LABEL=STATUS_LABEL, StatusNota=StatusNota,
     RISCO_LABEL=RISCO_LABEL, PERFIL_LABEL=PERFIL_LABEL, Perfil=Perfil,
-    titulo_ocorrencia=titulo_ocorrencia, tipo_ocorrencia=tipo_ocorrencia,
+    titulo_ocorrencia=titulo_ocorrencia, tipo_ocorrencia=tipo_ocorrencia, icone=icone, iniciais=iniciais,
 )

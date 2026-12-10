@@ -1,17 +1,19 @@
 {% extends "base.html" %}
-{% block cabecalho %}Resultado da importação{% endblock %}
+{% block cabecalho %}Importação concluída{% endblock %}
+{% block subtitulo %}Os documentos já passaram pela leitura e pelo BPO Guard.{% endblock %}
+{% block acoes %}<a class="btn" href="/importar">{{ icone('upload') }}Nova importação</a><a class="btn primario" href="/notas">{{ icone('list-checks') }}Ir para a fila</a>{% endblock %}
 {% block conteudo %}
 <section class="cards">
-  <div class="card ok"><span>Importados</span><strong>{{ r.importados }}</strong></div>
-  <div class="card alerta-card"><span>Duplicados</span><strong>{{ r.duplicados }}</strong></div>
-  <div class="card perigo"><span>Erros</span><strong>{{ r.erros }}</strong></div>
+  <div class="card ok"><span>Importados</span><strong>{{ r.importados }}</strong><small>notas novas na fila</small></div>
+  <div class="card alerta-card"><span>Duplicados</span><strong>{{ r.duplicados }}</strong><small>já existiam (não entram de novo)</small></div>
+  <div class="card perigo"><span>Erros</span><strong>{{ r.erros }}</strong><small>arquivos que não são NF-e válidas</small></div>
 </section>
 <section class="painel">
-  <table><thead><tr><th>Arquivo</th><th>Resultado</th><th>Mensagem</th><th></th></tr></thead><tbody>
+  <h2>Arquivos</h2>
+  <div class="tabela-rolagem"><table><thead><tr><th>Arquivo</th><th>Resultado</th><th>Mensagem</th><th></th></tr></thead><tbody>
   {% for a in r.arquivos %}
-    <tr><td class="quebra">{{ a.nome }}</td><td><span class="selo res-{{ a.resultado.value }}">{{ a.resultado.value }}</span></td><td>{{ a.mensagem }}</td><td>{% if a.nota_id %}<a href="/notas/{{ a.nota_id }}">ver nota</a>{% endif %}</td></tr>
+    <tr><td class="quebra">{{ a.nome }}</td><td><span class="selo res-{{ a.resultado.value }}">{{ a.resultado.value }}</span></td><td>{{ a.mensagem }}</td><td class="num">{% if a.nota_id %}<a class="btn pequeno" href="/notas/{{ a.nota_id }}">Ver nota</a>{% endif %}</td></tr>
   {% endfor %}
-  </tbody></table>
-  <p><a class="btn" href="/importar">Nova importação</a> <a class="btn" href="/notas">Ir para a fila</a></p>
+  </tbody></table></div>
 </section>
 {% endblock %}

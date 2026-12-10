@@ -1,12 +1,19 @@
 {% extends "base.html" %}
 {% block cabecalho %}Lote #{{ lote.id }}{% endblock %}
+{% block subtitulo %}{{ lote.criado_em|data_hora }} · origem {{ lote.origem.value }} · {{ lote.usuario.nome if lote.usuario else 'automático' }}{% if lote.descricao %} · {{ lote.descricao }}{% endif %}{% endblock %}
+{% block acoes %}<a class="btn" href="/importar">{{ icone('upload') }}Importar documentos</a>{% endblock %}
 {% block conteudo %}
+<section class="cards">
+  <div class="card"><span>Arquivos</span><strong>{{ lote.total }}</strong></div>
+  <div class="card ok"><span>Importados</span><strong>{{ lote.importados }}</strong></div>
+  <div class="card alerta-card"><span>Duplicados</span><strong>{{ lote.duplicados }}</strong></div>
+  <div class="card perigo"><span>Erros</span><strong>{{ lote.erros }}</strong></div>
+</section>
 <section class="painel">
-  <p>{{ lote.criado_em|data_hora }} · origem <strong>{{ lote.origem.value }}</strong> · {{ lote.usuario.nome if lote.usuario else 'automático' }} · {{ lote.descricao or '' }}</p>
-  <table><thead><tr><th>Arquivo</th><th>Remetente</th><th>Resultado</th><th>Mensagem</th><th>SHA-256</th><th></th></tr></thead><tbody>
+  <div class="tabela-rolagem"><table><thead><tr><th>Arquivo</th><th>Remetente</th><th>Resultado</th><th>Mensagem</th><th>SHA-256</th><th></th></tr></thead><tbody>
   {% for a in lote.arquivos %}
-    <tr><td class="quebra">{{ a.nome_arquivo }}</td><td>{{ a.remetente or '—' }}</td><td><span class="selo res-{{ a.resultado.value }}">{{ a.resultado.value }}</span></td><td>{{ a.mensagem }}</td><td class="mono">{{ (a.sha256 or '')[:16] }}</td><td>{% if a.nota_id %}<a href="/notas/{{ a.nota_id }}">ver nota</a>{% endif %}</td></tr>
+    <tr><td class="quebra">{{ a.nome_arquivo }}</td><td>{{ a.remetente or '—' }}</td><td><span class="selo res-{{ a.resultado.value }}">{{ a.resultado.value }}</span></td><td>{{ a.mensagem }}</td><td class="mono">{{ (a.sha256 or '')[:16] }}</td><td class="num">{% if a.nota_id %}<a class="btn pequeno" href="/notas/{{ a.nota_id }}">Ver nota</a>{% endif %}</td></tr>
   {% endfor %}
-  </tbody></table>
+  </tbody></table></div>
 </section>
 {% endblock %}

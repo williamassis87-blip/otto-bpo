@@ -1,9 +1,7 @@
 {% extends "base.html" %}
-{% block cabecalho %}Em desenvolvimento{% endblock %}
+{% block cabecalho %}{{ item_ativo.rotulo if item_ativo else 'Em desenvolvimento' }}{% endblock %}
 {% block conteudo %}
-<section class="painel vazio-grande">
-  <span class="icone">🛠️</span>
-  <h2>{% if fase %}Fase {{ fase }}{% endif %}</h2>
-  <p>{{ descricao }}</p>
-</section>
+<section class="painel"><div class="estado-vazio"><span class="icone-vazio">{{ icone('sparkles', 'g') }}</span>
+  <h3>Em breve{% if fase %} · Fase {{ fase }}{% endif %}</h3><p>{{ descricao }}</p>
+  <a class="btn" href="/produtividade">{{ icone('activity') }}Ver produtividade</a></div></section>
 {% endblock %}

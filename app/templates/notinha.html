@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% block cabecalho %}Notinha #{{ doc.id }} · {{ doc.restaurante.nome }}{% endblock %}
+{% block subtitulo %}{{ doc.estabelecimento or 'Estabelecimento não identificado' }}{% if doc.valor_total is not none %} · {{ doc.valor_total|moeda }}{% endif %} · recebida em {{ doc.criado_em|data_hora }}{% endblock %}
+{% block acoes %}<a class="btn fantasma" href="/notinhas">{{ icone('list-checks') }}Voltar à fila</a>{% endblock %}
 {% block conteudo %}
 {% if aviso %}<div class="alerta {{ aviso[0] }}">{{ aviso[1] }}</div>{% endif %}
 
@@ -138,7 +140,7 @@
         <dt>Acréscimos</dt><dd>{{ doc.valor_acrescimo|moeda }}</dd>
         <dt class="total">Valor a pagar impresso</dt><dd class="total">{{ doc.valor_total|moeda if doc.valor_total is not none else '—' }}</dd>
       </dl>
-      <p>{% if doc.divergente %}<span class="selo critico">❌ não confere</span>{% else %}<span class="selo baixo">✅ confere</span>{% endif %}</p>
+      <p>{% if doc.divergente %}<span class="selo critico">não confere</span>{% else %}<span class="selo baixo">confere</span>{% endif %}</p>
     </section>
 
     <section class="painel">

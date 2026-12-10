@@ -1,14 +1,15 @@
 {% extends "base.html" %}
 {% block cabecalho %}Auditoria{% endblock %}
+{% block subtitulo %}Toda ação relevante fica registrada numa trilha encadeada por hash, que não pode ser alterada.{% endblock %}
 {% block conteudo %}
-{% if integra %}<div class="alerta ok">✅ Cadeia de auditoria íntegra: nenhum registro foi alterado ou apagado.</div>
-{% else %}<div class="alerta erro">❌ Adulteração detectada a partir do registro #{{ falha_id }}.</div>{% endif %}
-<form class="filtros" method="get"><input name="acao" value="{{ acao }}" placeholder="Filtrar ação (ex.: login, importacao)"><button class="btn">Filtrar</button></form>
+{% if integra %}<div class="alerta ok">Cadeia de auditoria íntegra: nenhum registro foi alterado ou apagado.</div>
+{% else %}<div class="alerta erro">Adulteração detectada a partir do registro #{{ falha_id }}.</div>{% endif %}
+<form class="filtros" method="get"><input type="search" name="acao" value="{{ acao }}" placeholder="Filtrar por ação (ex.: login, importacao, notinha)" aria-label="Filtrar ação"><button class="btn">{{ icone('filter', 'p') }}Filtrar</button></form>
 <section class="painel"><div class="tabela-rolagem">
   <table><thead><tr><th>#</th><th>Quando</th><th>Usuário</th><th>Ação</th><th>Entidade</th><th>IP</th><th>Detalhes</th></tr></thead><tbody>
   {% for r in registros %}
-    <tr><td>{{ r.id }}</td><td>{{ r.criado_em|data_hora }}</td><td>{{ r.usuario_email or 'sistema' }}</td><td><code>{{ r.acao }}</code></td><td>{{ r.entidade or '' }} {{ r.entidade_id or '' }}</td><td>{{ r.ip or '' }}</td><td class="quebra mono pequeno">{{ r.detalhes or '' }}</td></tr>
-  {% endfor %}
+    <tr><td class="num">{{ r.id }}</td><td>{{ r.criado_em|data_hora }}</td><td>{{ r.usuario_email or 'sistema' }}</td><td><code>{{ r.acao }}</code></td><td>{{ r.entidade or '' }} {{ r.entidade_id or '' }}</td><td>{{ r.ip or '' }}</td><td class="quebra mono pequeno">{{ r.detalhes or '' }}</td></tr>
+  {% else %}<tr><td colspan="7" class="vazio">Nenhum registro para este filtro.</td></tr>{% endfor %}
   </tbody></table>
 </div></section>
 {% endblock %}

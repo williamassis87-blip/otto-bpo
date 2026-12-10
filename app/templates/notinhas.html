@@ -1,58 +1,36 @@
 {% extends "base.html" %}
-{% block cabecalho %}Importar notinha{% endblock %}
+{% block cabecalho %}Fila de processamento{% endblock %}
+{% block subtitulo %}Notinhas fotografadas: leitura, conferência e aprovações.{% endblock %}
+{% block acoes %}{% if pode_enviar %}<a class="btn primario" href="{{ '/notinhas/enviar' if usuario.perfil.value == 'restaurante' else '/importar?aba=foto' }}">{{ icone('camera') }}Enviar notinha</a>{% endif %}{% endblock %}
 {% block conteudo %}
 {% if aviso %}<div class="alerta {{ aviso[0] }}">{{ aviso[1] }}</div>{% endif %}
-
-{% if pode_enviar %}
-<section class="painel">
-  <h2>Enviar fotografia da notinha</h2>
-  <form method="post" action="/notinhas" enctype="multipart/form-data">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <div class="form-grade">
-      <label>1. Restaurante
-        <select name="restaurante_id" required>
-          {% for r in restaurantes %}<option value="{{ r.id }}">{{ r.nome }} — {{ r.cnpj|documento }}</option>{% endfor %}
-        </select></label>
-      <label>Os arquivos são
-        <select name="modo">
-          <option value="mesma">fotos/páginas da MESMA notinha (na ordem)</option>
-          <option value="separadas">notinhas diferentes (uma por arquivo)</option>
-        </select></label>
-    </div>
-    <label class="zona-upload" id="zona-upload">
-      <span class="icone">📷</span>
-      <strong>2. Tire a foto ou escolha os arquivos</strong>
-      <span>JPG, PNG ou PDF · até {{ max_arquivos }} fotos por notinha · notinha comprida: fotografe em partes, de cima para baixo</span>
-      <input type="file" id="arquivos" name="arquivos" accept="image/jpeg,image/png,application/pdf" multiple required>
-      <span class="selecionados" id="selecionados"></span>
-    </label>
-    <button class="btn primario">Enviar e ler</button>
-    <p class="nota-info">Dicas para a leitura acertar: notinha esticada sobre uma superfície escura, boa luz, sem sombra
-      do celular e com o QR Code inteiro na foto.</p>
-  </form>
-</section>
-{% endif %}
-
+{% set aba_fila = 'notinhas' %}{% include "_abas_fila.html" %}
 <form class="filtros" method="get" action="/notinhas">
-  <select name="status">
+  <select name="status" aria-label="Status">
     <option value="">Todas ({{ contagem.values()|sum }})</option>
-    {% for s in StatusDocumentoCompra %}<option value="{{ s.value }}" {{ 'selected' if status == s.value }}>{{ s.value|replace('_', ' ') }} ({{ contagem.get(s, 0) }})</option>{% endfor %}
+    {% for s in StatusDocumentoCompra %}<option value="{{ s.value }}" {{ 'selected' if status == s.value }}>{{ s.value|replace('_', ' ')|capitalize }} ({{ contagem.get(s, 0) }})</option>{% endfor %}
   </select>
-  <button class="btn">Filtrar</button>
+  <button class="btn">{{ icone('filter', 'p') }}Filtrar</button>
 </form>
 <section class="painel">
   <p class="contagem">{{ total }} notinha(s)</p>
+  {% if docs %}
   <div class="tabela-rolagem">
-  <table><thead><tr><th>#</th><th>Recebida</th><th>Restaurante</th><th>Estabelecimento</th><th>Tipo</th><th class="num">Itens</th><th class="num">Total</th><th>Conferência</th><th>Status</th></tr></thead><tbody>
+  <table><thead><tr><th>Notinha</th><th>Recebida</th><th>Restaurante</th><th>Estabelecimento</th><th>Tipo</th><th class="num">Itens</th><th class="num">Total</th><th>Valores</th><th>Status</th></tr></thead><tbody>
   {% for d in docs %}
-    <tr><td><a href="/notinhas/{{ d.id }}">#{{ d.id }}</a></td><td>{{ d.criado_em|data_hora }}</td><td>{{ d.restaurante.nome }}</td>
+    <tr><td><a href="/notinhas/{{ d.id }}"><strong>#{{ d.id }}</strong></a></td><td>{{ d.criado_em|data_hora }}</td><td>{{ d.restaurante.nome }}</td>
       <td>{{ d.estabelecimento or '—' }}<br><small>{{ d.cnpj_emitente|documento }}</small></td>
       <td><small>{{ d.tipo_label }}</small></td><td class="num">{{ d.itens|length }}</td>
       <td class="num">{{ d.valor_total|moeda if d.valor_total is not none else '—' }}</td>
       <td>{% if d.status.value in ('recebido', 'erro_leitura') %}—{% elif d.divergente %}<span class="selo critico">diferença</span>{% else %}<span class="selo baixo">confere</span>{% endif %}</td>
       <td><span class="status st-doc-{{ d.status.value }}">{{ d.status_label }}</span></td></tr>
-  {% else %}<tr><td colspan="9" class="vazio">Nenhuma notinha.</td></tr>{% endfor %}
+  {% endfor %}
   </tbody></table></div>
+  {% else %}
+  <div class="estado-vazio"><span class="icone-vazio">{{ icone('camera', 'g') }}</span><h3>Nenhuma notinha {{ 'nesta etapa' if status else 'ainda' }}</h3>
+    <p>Fotografe a notinha de compra pelo celular: o sistema lê os produtos e prepara a entrada.</p>
+    {% if pode_enviar and not status %}<a class="btn primario" href="{{ '/notinhas/enviar' if usuario.perfil.value == 'restaurante' else '/importar?aba=foto' }}">{{ icone('camera') }}Enviar notinha</a>{% endif %}</div>
+  {% endif %}
   {% if paginas > 1 %}<nav class="paginacao">{% for p in range(1, paginas + 1) %}<a class="{{ 'ativo' if p == pagina }}" href="?pagina={{ p }}&status={{ status }}">{{ p }}</a>{% endfor %}</nav>{% endif %}
 </section>
 {% endblock %}

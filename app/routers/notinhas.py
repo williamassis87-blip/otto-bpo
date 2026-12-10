@@ -89,6 +89,17 @@ def lista(request: Request, status: str | None = None, restaurante_id: int | Non
                   pode_enviar=usuario.perfil != Perfil.AUDITOR)
 
 
+@router.get("/notinhas/enviar", response_class=HTMLResponse)
+def tela_enviar(request: Request, aba: str | None = None, db: Session = Depends(get_db),
+                usuario: Usuario = Depends(exigir(Perfil.ADMIN, Perfil.BPO, Perfil.RESTAURANTE))):
+    """Importar documentos para o restaurante (foto/PDF). BPO usa a mesma tela em /importar."""
+    from app.routers.web import tela_importar
+
+    if usuario.perfil != Perfil.RESTAURANTE:
+        return redirect(f"/importar?aba={aba if aba in ('foto', 'pdf') else 'foto'}")
+    return tela_importar(request, db, usuario, aba or "foto")
+
+
 @router.post("/notinhas", dependencies=[Depends(verificar_csrf)])
 async def enviar(request: Request, restaurante_id: int = Form(...), modo: str = Form("mesma"),
                  arquivos: list[UploadFile] = File(...), db: Session = Depends(get_db),
@@ -359,6 +370,29 @@ def devolver(doc_id: int, request: Request, motivo: str = Form(""), db: Session 
         return "Devolvida para conferência. As aprovações terão de ser refeitas."
 
     return _acao(request, doc_id, fazer) if doc else render(request, "erro.html", usuario, mensagem="Não encontrada.")
+
+
+# ------------------------------------------------------------------ aprovações
+@router.get("/aprovacoes", response_class=HTMLResponse)
+def aprovacoes(request: Request, db: Session = Depends(get_db), usuario: Usuario = Depends(exigir(*TODOS))):
+    """Uma fila por etapa de aprovação, com a ação que cabe a quem está olhando."""
+    from app.models import NotaFiscal, StatusNota
+    from app.services.consultas import escopo
+
+    def docs(*status):
+        return db.execute(_escopo(select(DocumentoCompra).where(DocumentoCompra.status.in_(status)), usuario)
+                          .options(selectinload(DocumentoCompra.restaurante), selectinload(DocumentoCompra.itens),
+                                   selectinload(DocumentoCompra.confirmado_por))
+                          .order_by(DocumentoCompra.criado_em)).scalars().all()
+
+    notas = dict(db.execute(escopo(select(NotaFiscal.status, func.count()).where(NotaFiscal.status.in_(
+        (StatusNota.AGUARDANDO_RESTAURANTE, StatusNota.AGUARDANDO_BPO, StatusNota.APROVADA)))
+        .group_by(NotaFiscal.status), usuario)).all())
+    return render(request, "aprovacoes.html", usuario, "aprovacoes",
+                  restaurante=docs(StatusDocumentoCompra.AGUARDANDO_RESTAURANTE),
+                  bpo=docs(StatusDocumentoCompra.AGUARDANDO_BPO), liberar=docs(StatusDocumentoCompra.APROVADO),
+                  liberadas=docs(StatusDocumentoCompra.LIBERADO), notas=notas, StatusNota=StatusNota,
+                  eh_restaurante=usuario.perfil == Perfil.RESTAURANTE, pode_conferir=usuario.perfil in GESTAO)
 
 
 # ------------------------------------------------------------------ produtos (catálogo e aprovações)

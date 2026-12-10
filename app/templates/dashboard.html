@@ -1,42 +1,124 @@
 {% extends "base.html" %}
 {% block cabecalho %}Dashboard{% endblock %}
+{% block subtitulo %}{% if p.gestao %}Visão geral da operação: o que o agente resolveu sozinho e o que precisa de você.{% else %}As compras do seu restaurante e o que espera a sua confirmação.{% endif %}{% endblock %}
+{% block acoes %}
+  {% if usuario.perfil.value != 'auditor' %}<a class="btn primario" href="{{ '/notinhas/enviar' if usuario.perfil.value == 'restaurante' else '/importar' }}">{{ icone('upload') }}Importar documentos</a>{% endif %}
+{% endblock %}
 {% block conteudo %}
-<section class="cards">
-  <a class="card" href="/importar"><span>XML recebidos</span><strong>{{ d.xml_recebidos }}</strong><small>{{ d.xml_importados }} importados · {{ d.xml_duplicados }} duplicados · {{ d.xml_erros }} erros</small></a>
-  <a class="card" href="/notas?status=recebida"><span>Notas pendentes</span><strong>{{ d.pendentes }}</strong><small>aguardando BPO Guard</small></a>
-  <a class="card" href="/notas?status=aguardando_restaurante"><span>Aguardando restaurante</span><strong>{{ d.aguardando_restaurante }}</strong><small>etapa 1</small></a>
-  <a class="card" href="/notas?status=aguardando_bpo"><span>Aguardando BPO</span><strong>{{ d.aguardando_bpo }}</strong><small>etapa 2</small></a>
-  <a class="card ok" href="/notas?status=aprovada"><span>Aprovadas</span><strong>{{ d.aprovadas }}</strong><small>prontas para o Asura</small></a>
-  <a class="card alerta-card" href="/notas?status=bloqueada"><span>Bloqueadas</span><strong>{{ d.bloqueadas }}</strong><small>sem confirmação</small></a>
-  <a class="card perigo" href="/notas?status=quarentena"><span>Em quarentena</span><strong>{{ d.quarentena }}</strong><small>irregularidades</small></a>
-  <a class="card destaque" href="/notas"><span>Valor processado</span><strong class="valor">{{ d.valor_total|moeda }}</strong><small>{{ d.total_notas }} notas</small></a>
+{% set e = p.estagios %}
+{% set a = p.automacao %}
+
+<section class="hero">
+  {% if p.gestao %}
+  <div class="painel automacao">
+    <h2>{{ icone('bot') }}Automação · últimos 30 dias</h2>
+    <div class="rotulo">Documentos processados sem intervenção humana</div>
+    <div class="grande">{{ a.pct|numero(1) if a.pct is not none else '—' }}<small>{{ '%' if a.pct is not none }}</small></div>
+    <p>{{ a.sem_intervencao }} de {{ a.processados }} documento(s) passaram pela leitura, conferência e validação sem ninguém precisar tratar exceção.</p>
+    <div class="barra-auto" role="img" aria-label="{{ a.pct or 0 }}% automatizado"><i class="largura-{{ ((a.pct or 0) / 5)|round|int * 5 }}"></i></div>
+    <div class="automacao-numeros">
+      <div><strong>{{ a.pico_por_hora }}</strong><span>pico de notas em 1 hora</span></div>
+      <div><strong>{{ (a.tempo_medio_ms|numero(0) ~ ' ms') if a.tempo_medio_ms is not none else '—' }}</strong><span>tempo médio por nota</span></div>
+      <div><strong>{{ (a.pct_itens_ocr|numero(1) ~ '%') if a.pct_itens_ocr is not none else '—' }}</strong><span>itens de notinha sem correção</span></div>
+    </div>
+  </div>
+  {% else %}
+  <div class="painel automacao">
+    <h2>{{ icone('store') }}Suas compras</h2>
+    <div class="rotulo">Documentos recebidos para o seu restaurante</div>
+    <div class="grande">{{ e.recebidos }}</div>
+    <p>{{ e.lancadas }} já lançado(s) no Asura · {{ e.aguardando_confirmacao }} aguardando a sua confirmação.</p>
+  </div>
+  {% endif %}
+
+  <div class="painel">
+    <h2>{{ icone('hand') }}Precisa de você{% if p.pendencias %}<small>{{ p.pendencias|sum(attribute='qtd') }} pendência(s)</small>{% endif %}</h2>
+    {% if p.pendencias %}
+    <ul class="pendencias">
+      {% for x in p.pendencias %}
+      <li><a href="{{ x.url }}">
+        <span class="marcador m-{{ x.nivel }}">{{ icone(x.icone) }}</span>
+        <span class="texto"><strong>{{ x.titulo }}</strong><small>{{ x.detalhe }}</small></span>
+        <span class="qtd">{{ x.qtd }}</span>{{ icone('chevron-right', 'p seta') }}
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="tudo-em-dia">{{ icone('circle-check') }}Tudo em dia. Nada esperando por você agora.</div>
+    {% endif %}
+    {% if p.gestao %}<p class="nota-info">Agente {{ 'ativo' if a.agente_ativo else 'parado' }}{% if a.minutos_ciclo is not none %} · último ciclo há {{ a.minutos_ciclo|numero(1) }} min{% endif %}.</p>{% endif %}
+  </div>
+</section>
+
+<section class="cards quatro">
+  <a class="card" href="/notas"><span>Documentos recebidos</span><strong>{{ e.recebidos }}</strong><small>{{ p.d.xml_recebidos }} XML recebidos · {{ p.notinhas_total }} notinha(s)</small>{{ icone('arrow-right', 'p seta') }}</a>
+  <a class="card alerta-card" href="/aprovacoes"><span>Aguardando confirmação</span><strong>{{ e.aguardando_confirmacao }}</strong><small>etapa 1 · restaurante</small>{{ icone('arrow-right', 'p seta') }}</a>
+  <a class="card alerta-card" href="/aprovacoes"><span>Aguardando aprovação</span><strong>{{ e.aguardando_aprovacao }}</strong><small>etapa 2 · BPO</small>{{ icone('arrow-right', 'p seta') }}</a>
+  <a class="card ok" href="/aprovacoes"><span>Aprovadas</span><strong>{{ e.aprovadas }}</strong><small>prontas para o Asura</small>{{ icone('arrow-right', 'p seta') }}</a>
+  <a class="card ok" href="/notas?status=lancada"><span>Lançadas no Asura</span><strong>{{ e.lancadas }}</strong><small>entrada confirmada</small>{{ icone('arrow-right', 'p seta') }}</a>
+  <a class="card perigo" href="/notas?status=bloqueada"><span>Bloqueadas</span><strong>{{ e.bloqueadas }}</strong><small>notas bloqueadas e notinhas recusadas</small>{{ icone('arrow-right', 'p seta') }}</a>
+  <a class="card perigo" href="/notas?status=quarentena"><span>Em quarentena</span><strong>{{ p.d.quarentena }}</strong><small>irregularidades do BPO Guard</small>{{ icone('arrow-right', 'p seta') }}</a>
+  <a class="card destaque" href="/notas"><span>Valor processado</span><strong class="valor">{{ p.d.valor_total|moeda }}</strong><small>{{ p.d.total_notas }} NF-e</small>{{ icone('arrow-right', 'p seta') }}</a>
 </section>
 
 <section class="grade-2">
   <div class="painel">
-    <h2>Por restaurante</h2>
-    <table><thead><tr><th>Restaurante</th><th class="num">Notas</th><th class="num">Valor</th></tr></thead><tbody>
-    {% for rid, razao, fantasia, qtd, valor in d.por_restaurante %}
-      <tr><td><a href="/notas?restaurante_id={{ rid }}">{{ fantasia or razao }}</a></td><td class="num">{{ qtd }}</td><td class="num">{{ valor|moeda }}</td></tr>
-    {% else %}<tr><td colspan="3" class="vazio">Sem notas ainda.</td></tr>{% endfor %}
-    </tbody></table>
+    {% set g = p.grafico %}
+    <h2>Documentos recebidos por dia<small>últimos 14 dias · {{ g.total }} no total</small></h2>
+    {% if g.vazio %}
+    <div class="estado-vazio"><span class="icone-vazio">{{ icone('chart-column', 'g') }}</span><h3>Ainda sem movimento</h3><p>Os documentos importados aparecem aqui, dia a dia.</p></div>
+    {% else %}
+    <svg class="grafico" viewBox="0 0 {{ g.largura }} {{ g.altura }}" role="img" aria-label="Documentos recebidos por dia nos últimos 14 dias">
+      {% for t in g.ticks %}<line class="eixo" x1="{{ g.esq }}" x2="{{ g.largura }}" y1="{{ t.y }}" y2="{{ t.y }}"/><text class="rotulo-eixo" x="{{ g.esq - 8 }}" y="{{ t.y + 4 }}" text-anchor="end">{{ t.valor }}</text>{% endfor %}
+      {% for b in g.barras %}
+        {% if b.caminho %}<path class="barra" d="{{ b.caminho }}"/>{% endif %}
+        {% if loop.index0 == g.maior %}<text class="valor-barra" x="{{ b.x + b.largura / 2 }}" y="{{ b.y - 6 }}" text-anchor="middle">{{ b.valor }}</text>{% endif %}
+        {% if b.mostrar_rotulo %}<text class="rotulo-eixo" x="{{ b.x + b.largura / 2 }}" y="{{ g.base_y + 18 }}" text-anchor="middle">{{ b.rotulo }}</text>{% endif %}
+        <rect class="alvo" x="{{ b.alvo_x }}" y="0" width="{{ b.alvo_largura }}" height="{{ g.base_y }}" tabindex="0" data-tip="{{ b.tip }}"><title>{{ b.tip|replace('|', ' · ') }}</title></rect>
+      {% endfor %}
+    </svg>
+    <details class="oc-form"><summary>Ver em tabela</summary>
+      <table><thead><tr><th>Dia</th><th class="num">XML</th><th class="num">Notinhas</th><th class="num">Com intervenção</th></tr></thead><tbody>
+      {% for b in g.barras|reverse %}{% if b.valor %}<tr><td>{{ b.rotulo }}</td><td class="num">{{ b.xml }}</td><td class="num">{{ b.notinhas }}</td><td class="num">{{ b.manual }}</td></tr>{% endif %}{% endfor %}
+      </tbody></table></details>
+    {% endif %}
   </div>
   <div class="painel">
-    <h2>Por fornecedor</h2>
-    <table><thead><tr><th>Fornecedor</th><th class="num">Notas</th><th class="num">Valor</th></tr></thead><tbody>
-    {% for fid, razao, homologado, qtd, valor in d.por_fornecedor %}
-      <tr><td><a href="/notas?fornecedor_id={{ fid }}">{{ razao }}</a>{% if not homologado %} <span class="selo medio">não homologado</span>{% endif %}</td><td class="num">{{ qtd }}</td><td class="num">{{ valor|moeda }}</td></tr>
-    {% else %}<tr><td colspan="3" class="vazio">Sem notas ainda.</td></tr>{% endfor %}
-    </tbody></table>
+    <h2>Onde estão os documentos</h2>
+    <ul class="funil">
+      {% for f in p.funil %}
+      <li><a href="{{ f.url }}">{{ f.rotulo }}</a><span class="trilho {{ 'bloq' if f.bloqueio }}"><i class="largura-{{ (f.pct / 5)|round|int * 5 }}"></i></span><span class="n">{{ f.valor }}</span></li>
+      {% endfor %}
+    </ul>
   </div>
 </section>
 
-<section class="painel">
-  <h2>Histórico de divergências</h2>
-  <table><thead><tr><th>Quando</th><th>Nota</th><th>Ocorrência</th><th>Risco</th></tr></thead><tbody>
-  {% for o in d.ocorrencias %}
-    <tr><td>{{ o.criado_em|data_hora }}</td><td><a href="/notas/{{ o.nota_id }}">{{ o.nota.numero }} · {{ o.nota.emitente_razao_social }}</a></td><td>{{ o.descricao }}</td><td><span class="selo {{ o.nivel.value }}">{{ RISCO_LABEL[o.nivel] }}</span></td></tr>
-  {% else %}<tr><td colspan="4" class="vazio">Nenhuma divergência registrada.</td></tr>{% endfor %}
-  </tbody></table>
+<section class="{{ 'grade-2' if p.gestao else '' }}">
+  {% if p.gestao %}<div class="painel">
+    <h2>Por restaurante</h2>
+    <div class="tabela-rolagem"><table><thead><tr><th>Restaurante</th><th class="num">Notas</th><th class="num">Valor</th></tr></thead><tbody>
+    {% for rid, razao, fantasia, qtd, valor in p.d.por_restaurante %}
+      <tr><td><a href="/notas?restaurante_id={{ rid }}">{{ fantasia or razao }}</a></td><td class="num">{{ qtd }}</td><td class="num">{{ valor|moeda }}</td></tr>
+    {% else %}<tr><td colspan="3" class="vazio">Sem notas ainda.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </div>{% endif %}
+  <div class="painel">
+    <h2>{{ 'Por fornecedor' if p.gestao else 'Seus fornecedores' }}</h2>
+    <div class="tabela-rolagem"><table><thead><tr><th>Fornecedor</th><th class="num">Notas</th><th class="num">Valor</th></tr></thead><tbody>
+    {% for fid, razao, homologado, qtd, valor in p.d.por_fornecedor %}
+      <tr><td><a href="/notas?fornecedor_id={{ fid }}">{{ razao }}</a>{% if not homologado %} <span class="selo medio">não homologado</span>{% endif %}</td><td class="num">{{ qtd }}</td><td class="num">{{ valor|moeda }}</td></tr>
+    {% else %}<tr><td colspan="3" class="vazio">Sem notas ainda.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </div>
 </section>
+
+{% if p.gestao %}<section class="painel">
+  <h2>Ocorrências recentes do BPO Guard<small><a href="/conferencia">Ver conferência</a></small></h2>
+  <div class="tabela-rolagem"><table><thead><tr><th>Risco</th><th>Ocorrência</th><th>Nota</th><th>Quando</th></tr></thead><tbody>
+  {% for o in p.d.ocorrencias %}
+    <tr><td><span class="selo {{ o.nivel.value }}">{{ RISCO_LABEL[o.nivel] }}</span></td><td>{{ titulo_ocorrencia(o.codigo) }}<br><small>{{ o.descricao }}</small></td>
+      <td class="nowrap"><a href="/notas/{{ o.nota_id }}">NF-e {{ o.nota.numero }}</a></td><td class="nowrap">{{ o.criado_em|data_hora }}</td></tr>
+  {% else %}<tr><td colspan="4" class="vazio">Nenhuma ocorrência registrada.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>{% endif %}
 {% endblock %}

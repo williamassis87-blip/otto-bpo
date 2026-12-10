@@ -1,22 +1,29 @@
 {% extends "base.html" %}
 {% block cabecalho %}Restaurantes{% endblock %}
+{% block subtitulo %}O restaurante de cada nota é identificado pelo CNPJ do destinatário.{% endblock %}
 {% block conteudo %}
 {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
 {% if usuario.perfil == Perfil.ADMIN %}
-<form class="painel form-linha" method="post" action="/restaurantes">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <input name="cnpj" placeholder="CNPJ" required>
-  <input name="razao_social" placeholder="Razão social" required>
-  <input name="nome_fantasia" placeholder="Nome fantasia">
-  <button class="btn primario">Cadastrar</button>
-</form>
+<section class="painel">
+  <h2>{{ icone('plus') }}Cadastrar restaurante</h2>
+  <form class="form-linha" method="post" action="/restaurantes">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input name="cnpj" placeholder="CNPJ" required aria-label="CNPJ">
+    <input name="razao_social" placeholder="Razão social" required aria-label="Razão social">
+    <input name="nome_fantasia" placeholder="Nome fantasia (opcional)" aria-label="Nome fantasia">
+    <button class="btn primario">Cadastrar</button>
+  </form>
+</section>
 {% endif %}
 <section class="painel">
-  <p class="nota-info">O restaurante é identificado automaticamente pelo CNPJ do destinatário da nota.</p>
-  <table><thead><tr><th>Restaurante</th><th>CNPJ</th><th class="num">Notas</th><th class="num">Valor</th></tr></thead><tbody>
+  {% if linhas %}
+  <div class="tabela-rolagem"><table><thead><tr><th>Restaurante</th><th>CNPJ</th><th class="num">Notas</th><th class="num">Valor</th></tr></thead><tbody>
   {% for r, qtd, valor in linhas %}
-    <tr><td><a href="/notas?restaurante_id={{ r.id }}">{{ r.nome }}</a><br><small>{{ r.razao_social }}</small></td><td>{{ r.cnpj|documento }}</td><td class="num">{{ qtd }}</td><td class="num">{{ valor|moeda }}</td></tr>
-  {% else %}<tr><td colspan="4" class="vazio">Nenhum restaurante cadastrado.</td></tr>{% endfor %}
-  </tbody></table>
+    <tr><td><a href="/notas?restaurante_id={{ r.id }}"><strong>{{ r.nome }}</strong></a><br><small>{{ r.razao_social }}</small></td><td>{{ r.cnpj|documento }}</td><td class="num">{{ qtd }}</td><td class="num">{{ valor|moeda }}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% else %}
+  <div class="estado-vazio"><span class="icone-vazio">{{ icone('store', 'g') }}</span><h3>Nenhum restaurante cadastrado</h3><p>Cadastre o CNPJ de cada restaurante atendido para que as notas sejam identificadas automaticamente.</p></div>
+  {% endif %}
 </section>
 {% endblock %}

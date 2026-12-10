@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block cabecalho %}Aprovações{% endblock %}
+{% block subtitulo %}{% if eh_restaurante %}Confirme as compras do seu restaurante. Depois disso o BPO confere e aprova.{% else %}Duas aprovações independentes: o restaurante confirma a compra e o BPO confere e aprova — sempre pessoas diferentes.{% endif %}{% endblock %}
+{% block conteudo %}
+{% macro lista(docs, acao, vazio_titulo, vazio_texto) %}
+  {% if docs %}
+  <div class="tabela-rolagem"><table><thead><tr><th>Notinha</th><th>Restaurante</th><th>Estabelecimento</th><th class="num">Itens</th><th class="num">Total</th><th>Desde</th><th></th></tr></thead><tbody>
+  {% for d in docs %}
+    <tr><td><a href="/notinhas/{{ d.id }}">#{{ d.id }}</a><br><small>{{ d.tipo_label }}</small></td><td>{{ d.restaurante.nome }}</td>
+      <td>{{ d.estabelecimento or '—' }}<br><small>{{ d.cnpj_emitente|documento }}</small></td><td class="num">{{ d.itens|length }}</td>
+      <td class="num">{{ d.valor_total|moeda if d.valor_total is not none else '—' }}</td>
+      <td>{{ (d.confirmado_em or d.criado_em)|data_hora }}{% if d.confirmado_por %}<br><small>confirmada por {{ d.confirmado_por.nome }}</small>{% endif %}</td>
+      <td class="num">{% if acao %}<a class="btn pequeno primario" href="/notinhas/{{ d.id }}">{{ acao }}</a>{% else %}<a class="btn pequeno" href="/notinhas/{{ d.id }}">Abrir</a>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% else %}
+  <div class="estado-vazio"><span class="icone-vazio">{{ icone('circle-check', 'g') }}</span><h3>{{ vazio_titulo }}</h3><p>{{ vazio_texto }}</p></div>
+  {% endif %}
+{% endmacro %}
+
+{% if eh_restaurante %}
+<section class="painel">
+  <h2>{{ icone('hand') }}Compras para você confirmar<small>{{ restaurante|length }}</small></h2>
+  {{ lista(restaurante, 'Confirmar compra', 'Nada para confirmar', 'Quando o BPO conferir uma notinha do seu restaurante, ela aparece aqui.') }}
+</section>
+<section class="painel">
+  <h2>{{ icone('clock') }}Com o BPO<small>{{ bpo|length }}</small></h2>
+  {{ lista(bpo, None, 'Nenhuma compra com o BPO', 'Compras que você já confirmou e o BPO ainda vai aprovar.') }}
+</section>
+{% else %}
+<section class="painel">
+  <h2>{{ icone('badge-check') }}Aguardando aprovação do BPO<small>{{ bpo|length }}</small></h2>
+  {{ lista(bpo, 'Conferir e aprovar' if pode_conferir else None, 'Nada para aprovar', 'Notinhas confirmadas pelo restaurante aparecem aqui para a 2ª aprovação.') }}
+</section>
+<section class="painel">
+  <h2>{{ icone('arrow-right') }}Aprovadas · liberar para o Asura<small>{{ liberar|length }}</small></h2>
+  {{ lista(liberar, 'Liberar lançamento' if pode_conferir else None, 'Nada para liberar', 'Depois das duas aprovações, libere a entrada; o agente faz o lançamento.') }}
+</section>
+<section class="painel">
+  <h2>{{ icone('clock') }}Aguardando confirmação do restaurante<small>{{ restaurante|length }}</small></h2>
+  {{ lista(restaurante, None, 'Nenhuma compra esperando o restaurante', 'Ao solicitar a confirmação, a notinha fica aqui até o restaurante responder.') }}
+</section>
+{% if liberadas %}<section class="painel">
+  <h2>{{ icone('loader-circle') }}Na fila do agente para o Asura<small>{{ liberadas|length }}</small></h2>
+  {{ lista(liberadas, None, '', '') }}
+  <p class="nota-info">O agente faz a entrada assim que o conector do Asura estiver configurado.</p>
+</section>{% endif %}
+{% endif %}
+
+<section class="painel">
+  <h2>{{ icone('file-code-2') }}Notas fiscais (XML)</h2>
+  <div class="cards">
+    <a class="card alerta-card" href="/notas?status=aguardando_restaurante"><span>Aguardando restaurante</span><strong>{{ notas.get(StatusNota.AGUARDANDO_RESTAURANTE, 0) }}</strong><small>etapa 1</small></a>
+    <a class="card alerta-card" href="/notas?status=aguardando_bpo"><span>Aguardando BPO</span><strong>{{ notas.get(StatusNota.AGUARDANDO_BPO, 0) }}</strong><small>etapa 2</small></a>
+    <a class="card ok" href="/notas?status=aprovada"><span>Aprovadas</span><strong>{{ notas.get(StatusNota.APROVADA, 0) }}</strong><small>prontas para o Asura</small></a>
+  </div>
+  <p class="nota-info">A confirmação e a dupla aprovação das NF-e recebidas por XML entram na Fase 4. As notinhas fotografadas já seguem o fluxo completo acima.</p>
+</section>
+{% endblock %}

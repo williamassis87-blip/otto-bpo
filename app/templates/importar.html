@@ -1,36 +1,131 @@
 {% extends "base.html" %}
-{% block cabecalho %}Importar XML{% endblock %}
+{% block cabecalho %}Importar documentos{% endblock %}
+{% block subtitulo %}Envie os documentos de compra. O agente lê, confere e prepara tudo — você só trata as exceções e aprova.{% endblock %}
 {% block conteudo %}
 {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
-<form class="painel upload" method="post" action="/importar" enctype="multipart/form-data">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <label class="zona-upload" id="zona-upload">
-    <input type="file" name="arquivos" id="arquivos" multiple accept=".xml,.zip" required>
-    <span class="icone">⬆️</span>
-    <strong>Selecione ou arraste os XMLs aqui</strong>
-    <small>Um ou vários arquivos .xml, ou um .zip com vários XMLs · até {{ max_arquivos }} por vez</small>
-    <span id="selecionados" class="selecionados"></span>
-  </label>
-  <button class="btn primario">Importar</button>
-  <p class="nota-info">A importação só lê e confere. <strong>Nenhuma nota é lançada no Asura</strong> sem confirmação do restaurante, validação fiscal e aprovação do BPO.</p>
-</form>
+{% if aviso %}<div class="alerta {{ aviso[0] }}">{{ aviso[1] }}</div>{% endif %}
 
-<section class="painel">
-  <h2>Outros canais</h2>
-  <ul class="canais">
-    <li><strong>Pasta monitorada</strong> — arquivos colocados na pasta configurada (WATCH_DIR) são importados automaticamente.</li>
-    <li><strong>E-mail</strong> — anexos .xml/.zip recebidos na caixa IMAP configurada.</li>
-    <li><strong>API</strong> — <code>POST /api/v1/importacao</code> (documentação em <a href="/api/docs">/api/docs</a>).</li>
-    <li><strong>WhatsApp</strong> — previsto via API oficial do WhatsApp Business (Meta), usando o mesmo endpoint de importação.</li>
-  </ul>
-</section>
+{% macro progresso(texto_processando) %}
+<div class="progresso" aria-live="polite">
+  <div class="progresso-barra"><i></i></div>
+  <div class="progresso-texto"><span data-progresso-texto data-processando="{{ texto_processando }}">Enviando arquivos…</span><span data-progresso-pct></span></div>
+</div>
+{% endmacro %}
 
+{% macro restaurante_select() %}
+<label>Restaurante
+  <select name="restaurante_id" required>
+    {% for r in restaurantes %}<option value="{{ r.id }}">{{ r.nome }} — {{ r.cnpj|documento }}</option>{% endfor %}
+  </select></label>
+{% endmacro %}
+
+<div class="importar-grade">
+  <div>
+    <nav class="abas" data-abas role="tablist">
+      {% if pode_xml %}<a class="aba {{ 'ativa' if aba == 'xml' }}" href="?aba=xml" data-aba="aba-xml" data-chave="xml" role="tab">{{ icone('file-code-2') }}Importar XML</a>{% endif %}
+      <a class="aba {{ 'ativa' if aba == 'foto' }}" href="?aba=foto" data-aba="aba-foto" data-chave="foto" role="tab">{{ icone('camera') }}Foto de notinha</a>
+      <a class="aba {{ 'ativa' if aba == 'pdf' }}" href="?aba=pdf" data-aba="aba-pdf" data-chave="pdf" role="tab">{{ icone('file-text') }}Importar PDF</a>
+    </nav>
+
+    {% if pode_xml %}
+    <section class="painel painel-aba" id="aba-xml" {{ 'hidden' if aba != 'xml' }}>
+      <form method="post" action="/importar" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label class="zona-upload" id="zona-upload">
+          <input type="file" name="arquivos" id="arquivos" multiple accept=".xml,.zip" required>
+          <span class="icone-zona">{{ icone('file-code-2', 'g') }}</span>
+          <strong>Arraste os XML aqui ou clique para escolher</strong>
+          <small>Um ou vários arquivos .xml de NF-e, ou um .zip com vários · até {{ max_arquivos }} por vez</small>
+          <span class="selecionados"></span>
+        </label>
+        {{ progresso('Lendo e conferindo as notas (BPO Guard)…') }}
+        <button class="btn primario">{{ icone('upload') }}Importar XML</button>
+        <p class="nota-info">Cada nota é lida e analisada pelo BPO Guard na hora. Nenhuma nota é lançada no Asura sem a confirmação do restaurante, a validação fiscal e a aprovação do BPO.</p>
+      </form>
+    </section>
+    {% endif %}
+
+    <section class="painel painel-aba" id="aba-foto" {{ 'hidden' if aba != 'foto' }}>
+      <form method="post" action="/notinhas" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-grade">
+          {{ restaurante_select() }}
+          <label>Os arquivos são
+            <select name="modo">
+              <option value="mesma">fotos da MESMA notinha (na ordem)</option>
+              <option value="separadas">notinhas diferentes (uma por foto)</option>
+            </select></label>
+        </div>
+        <label class="zona-upload">
+          <input type="file" name="arquivos" multiple accept="image/jpeg,image/png" required>
+          <span class="icone-zona">{{ icone('camera', 'g') }}</span>
+          <strong>Tire a foto ou arraste as imagens aqui</strong>
+          <small>JPG ou PNG · notinha comprida: fotografe em partes, de cima para baixo · até {{ max_fotos }} fotos por notinha</small>
+          <span class="selecionados"></span>
+        </label>
+        {{ progresso('Corrigindo a imagem e lendo os produtos…') }}
+        <button class="btn primario">{{ icone('sparkles') }}Enviar e ler</button>
+        <p class="nota-info">Dica: notinha esticada sobre uma superfície escura, boa luz, sem sombra do celular e com o QR Code inteiro na foto.</p>
+      </form>
+    </section>
+
+    <section class="painel painel-aba" id="aba-pdf" {{ 'hidden' if aba != 'pdf' }}>
+      <form method="post" action="/notinhas" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-grade">
+          {{ restaurante_select() }}
+          <label>Os arquivos são
+            <select name="modo">
+              <option value="separadas">documentos diferentes (um por PDF)</option>
+              <option value="mesma">páginas da MESMA compra</option>
+            </select></label>
+        </div>
+        <label class="zona-upload">
+          <input type="file" name="arquivos" multiple accept="application/pdf" required>
+          <span class="icone-zona">{{ icone('file-text', 'g') }}</span>
+          <strong>Arraste os PDF aqui ou clique para escolher</strong>
+          <small>Cupom, notinha ou DANFE em PDF (escaneado ou digital) · para NF-e, prefira o XML</small>
+          <span class="selecionados"></span>
+        </label>
+        {{ progresso('Lendo o PDF…') }}
+        <button class="btn primario">{{ icone('upload') }}Enviar e ler</button>
+      </form>
+    </section>
+  </div>
+
+  <aside>
+    <section class="painel">
+      <h2>Como funciona</h2>
+      <ol class="passos">
+        <li><strong>Envie</strong>Arraste os arquivos ou tire a foto pelo celular.</li>
+        <li><strong>O agente lê e confere</strong>Leitura, valores, situação fiscal, duplicidade e produtos.</li>
+        <li><strong>Você trata só as exceções</strong>O que estiver correto segue sozinho.</li>
+        <li><strong>Duas aprovações</strong>Restaurante confirma, BPO aprova — pessoas diferentes.</li>
+        <li><strong>Entrada no Asura</strong>Feita pelo agente depois das aprovações.</li>
+      </ol>
+    </section>
+    {% if pode_xml %}
+    <section class="painel">
+      <h2>Canais automáticos</h2>
+      <ul class="canais">
+        <li>{{ icone('inbox', 'p') }}<span><strong>E-mail</strong> — anexos .xml/.zip da caixa IMAP configurada.</span></li>
+        <li>{{ icone('download', 'p') }}<span><strong>Pasta monitorada</strong> — arquivos colocados na pasta do servidor.</span></li>
+        <li>{{ icone('zap', 'p') }}<span><strong>API</strong> — <code>POST /api/v1/importacao</code> (<a href="/api/docs" data-nativo>documentação</a>).</span></li>
+        <li>{{ icone('clock', 'p') }}<span><strong>WhatsApp</strong> — previsto pela API oficial do WhatsApp Business.</span></li>
+      </ul>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+
+{% if pode_xml %}
+<div class="secao-titulo"><h2>Últimas importações de XML</h2></div>
 <section class="painel">
-  <h2>Últimos lotes</h2>
-  <table><thead><tr><th>#</th><th>Quando</th><th>Origem</th><th>Por</th><th class="num">Total</th><th class="num">Importados</th><th class="num">Duplicados</th><th class="num">Erros</th></tr></thead><tbody>
+  <div class="tabela-rolagem"><table><thead><tr><th>Lote</th><th>Quando</th><th>Origem</th><th>Por</th><th class="num">Total</th><th class="num">Importados</th><th class="num">Duplicados</th><th class="num">Erros</th></tr></thead><tbody>
   {% for l in lotes %}
-    <tr><td><a href="/importacoes/{{ l.id }}">{{ l.id }}</a></td><td>{{ l.criado_em|data_hora }}</td><td>{{ l.origem.value }}</td><td>{{ l.usuario.nome if l.usuario else 'automático' }}</td><td class="num">{{ l.total }}</td><td class="num">{{ l.importados }}</td><td class="num">{{ l.duplicados }}</td><td class="num">{{ l.erros }}</td></tr>
-  {% else %}<tr><td colspan="8" class="vazio">Nenhuma importação ainda.</td></tr>{% endfor %}
-  </tbody></table>
+    <tr><td><a href="/importacoes/{{ l.id }}">#{{ l.id }}</a></td><td>{{ l.criado_em|data_hora }}</td><td>{{ l.origem.value }}</td><td>{{ l.usuario.nome if l.usuario else 'automático' }}</td><td class="num">{{ l.total }}</td><td class="num">{{ l.importados }}</td><td class="num">{{ l.duplicados }}</td><td class="num">{{ l.erros }}</td></tr>
+  {% else %}<tr><td colspan="8" class="vazio">Nenhuma importação ainda. Os lotes enviados aparecem aqui.</td></tr>{% endfor %}
+  </tbody></table></div>
 </section>
+{% endif %}
 {% endblock %}

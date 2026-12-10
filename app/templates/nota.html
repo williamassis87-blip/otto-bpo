@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% block cabecalho %}NF-e {{ nota.numero }} / {{ nota.serie }}{% endblock %}
+{% block subtitulo %}{{ nota.emitente_razao_social }} · {{ nota.valor_total|moeda }}{% if nota.restaurante %} · {{ nota.restaurante.nome }}{% endif %}{% endblock %}
+{% block acoes %}<a class="btn fantasma" href="/notas">{{ icone('list-checks') }}Voltar à fila</a>{% endblock %}
 {% block conteudo %}
 <section class="painel cabecalho-nota">
   <div><span class="status st-{{ nota.status.value }}">{{ nota.status_label }}</span>
@@ -109,8 +111,8 @@
       <dt>COFINS</dt><dd>{{ nota.valor_cofins|moeda }}</dd>
       <dt>Tributos aprox.</dt><dd>{{ nota.valor_total_tributos|moeda }}</dd>
       <dt>Protocolo</dt><dd>{{ nota.protocolo_numero or '—' }} {% if nota.protocolo_cstat %}(cStat {{ nota.protocolo_cstat }}){% endif %}</dd>
-      <dt>Chave (DV)</dt><dd>{{ '✅ válida' if nota.chave_dv_valido else '❌ inválida' }}</dd>
-      <dt>Chave x conteúdo</dt><dd>{{ '✅ consistente' if nota.chave_consistente else '❌ divergente' }}</dd>
+      <dt>Chave (DV)</dt><dd>{% if nota.chave_dv_valido %}<span class="selo baixo">válida</span>{% else %}<span class="selo critico">inválida</span>{% endif %}</dd>
+      <dt>Chave x conteúdo</dt><dd>{% if nota.chave_consistente %}<span class="selo baixo">consistente</span>{% else %}<span class="selo critico">divergente</span>{% endif %}</dd>
       <dt>Situação na SEFAZ</dt><dd><span class="selo sefaz-{{ nota.sefaz_situacao.value }}">{{ nota.sefaz_label }}</span></dd>
       {% if nota.sefaz_consultada_em %}<dt>Última consulta</dt><dd>{{ nota.sefaz_consultada_em|data_hora }}{% if nota.sefaz_cstat %} (cStat {{ nota.sefaz_cstat }}){% endif %}</dd>{% endif %}
     </dl>

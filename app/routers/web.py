@@ -41,32 +41,90 @@ router = APIRouter(include_in_schema=False)
 GESTAO = (Perfil.ADMIN, Perfil.BPO)
 LEITURA_AMPLA = (Perfil.ADMIN, Perfil.BPO, Perfil.AUDITOR)
 
+TODOS = (Perfil.ADMIN, Perfil.BPO, Perfil.AUDITOR, Perfil.RESTAURANTE)
+
+# (grupo, [(chave, rótulo, url, ícone Lucide, perfis, fase futura)])
 MENU = [
-    ("dashboard", "Dashboard", "/", None, None),
-    ("importar", "Importar XML", "/importar", GESTAO, None),
-    ("fila", "Fila de notas", "/notas", None, None),
-    ("notinhas", "Importar notinha", "/notinhas", None, None),
-    ("conferencia", "Conferência fiscal", "/conferencia", LEITURA_AMPLA, None),
-    ("aprovacoes", "Aprovações", "/em-breve/aprovacoes", None, 4),
-    ("fornecedores", "Fornecedores", "/fornecedores", LEITURA_AMPLA, None),
-    ("produtos", "Produtos", "/produtos", LEITURA_AMPLA, None),
-    ("restaurantes", "Restaurantes", "/restaurantes", LEITURA_AMPLA, None),
-    ("produtividade", "Produtividade", "/produtividade", LEITURA_AMPLA, None),
-    ("relatorios", "Relatórios", "/em-breve/relatorios", LEITURA_AMPLA, 7),
-    ("auditoria", "Auditoria", "/auditoria", (Perfil.ADMIN, Perfil.AUDITOR), None),
-    ("configuracoes", "Configurações", "/configuracoes", (Perfil.ADMIN,), None),
+    ("Operação", [
+        ("dashboard", "Dashboard", "/", "layout-dashboard", None, None),
+        ("importar", "Importar documentos", "/importar", "upload", (Perfil.ADMIN, Perfil.BPO, Perfil.RESTAURANTE), None),
+        ("fila", "Fila de processamento", "/notas", "list-checks", None, None),
+        ("conferencia", "Conferência", "/conferencia", "shield-check", LEITURA_AMPLA, None),
+        ("aprovacoes", "Aprovações", "/aprovacoes", "badge-check", None, None),
+    ]),
+    ("Cadastros", [
+        ("restaurantes", "Restaurantes", "/restaurantes", "store", LEITURA_AMPLA, None),
+        ("fornecedores", "Fornecedores", "/fornecedores", "truck", LEITURA_AMPLA, None),
+        ("produtos", "Produtos", "/produtos", "package", LEITURA_AMPLA, None),
+    ]),
+    ("Gestão", [
+        ("produtividade", "Produtividade", "/produtividade", "activity", LEITURA_AMPLA, None),
+        ("relatorios", "Relatórios", "/em-breve/relatorios", "chart-column", LEITURA_AMPLA, 7),
+        ("auditoria", "Auditoria", "/auditoria", "scroll-text", (Perfil.ADMIN, Perfil.AUDITOR), None),
+        ("configuracoes", "Configurações", "/configuracoes", "settings", (Perfil.ADMIN,), None),
+    ]),
 ]
+# Páginas internas que pertencem a um item do menu
+ALIAS_MENU = {"notinhas": "fila", "lote": "importar"}
 FASES = {
-    "aprovacoes": (4, "Confirmação do restaurante e dupla aprovação independente."),
     "relatorios": (7, "Relatórios gerenciais e exportações."),
 }
 
 
+def _menu_do_usuario(usuario: Usuario | None) -> list[tuple[str, list[dict]]]:
+    grupos = []
+    for grupo, itens in MENU:
+        visiveis = []
+        for chave, rotulo, url, icone, perfis, fase in itens:
+            if usuario is None or (perfis is not None and usuario.perfil not in perfis):
+                continue
+            if chave == "importar" and usuario.perfil == Perfil.RESTAURANTE:
+                url = "/notinhas/enviar"  # restaurante envia foto/PDF de notinha (XML é do BPO)
+            visiveis.append({"chave": chave, "rotulo": rotulo, "url": url, "icone": icone, "fase": fase})
+        if visiveis:
+            grupos.append((grupo, visiveis))
+    return grupos
+
+
+def _contadores(request: Request, usuario: Usuario | None) -> dict:
+    """Pendências exibidas no menu (Conferência e Aprovações). Falha aqui nunca derruba a página."""
+    if usuario is None:
+        return {}
+    try:
+        from app.models import DocumentoCompra, StatusDocumentoCompra, StatusNota
+
+        fabrica = request.app.dependency_overrides.get(get_db, get_db)  # respeita a troca feita nos testes
+        gerador = fabrica()
+        db = next(gerador)
+    except Exception:  # noqa: BLE001
+        return {}
+    try:
+        cont = {}
+        if usuario.perfil in LEITURA_AMPLA:
+            cont["conferencia"] = db.execute(select(func.count()).select_from(NotaFiscal)
+                                             .where(NotaFiscal.status == StatusNota.QUARENTENA)).scalar() or 0
+        q = select(func.count()).select_from(DocumentoCompra)
+        if usuario.perfil == Perfil.RESTAURANTE:
+            q = q.where(DocumentoCompra.restaurante_id == (usuario.restaurante_id or -1),
+                        DocumentoCompra.status == StatusDocumentoCompra.AGUARDANDO_RESTAURANTE)
+        else:
+            q = q.where(DocumentoCompra.status.in_((StatusDocumentoCompra.AGUARDANDO_BPO, StatusDocumentoCompra.APROVADO)))
+        cont["aprovacoes"] = db.execute(q).scalar() or 0
+        return cont
+    except Exception:  # noqa: BLE001
+        return {}
+    finally:
+        gerador.close()
+
+
 def render(request: Request, template: str, usuario: Usuario | None, ativo: str = "", **ctx) -> HTMLResponse:
-    menu = [m for m in MENU if usuario and (m[3] is None or usuario.perfil in m[3])]
+    ativo = ALIAS_MENU.get(ativo, ativo)
+    menu = _menu_do_usuario(usuario)
+    item_ativo = next(((g, i) for g, itens in menu for i in itens if i["chave"] == ativo), (None, None))
     return templates.TemplateResponse(
         request, template,
-        {"usuario": usuario, "menu": menu, "ativo": ativo, "csrf_token": token_csrf(request), **ctx},
+        {"usuario": usuario, "menu": menu, "ativo": ativo, "grupo_ativo": item_ativo[0], "item_ativo": item_ativo[1],
+         "contadores": _contadores(request, usuario), "csrf_token": token_csrf(request), **ctx},
     )
 
 
@@ -106,17 +164,34 @@ def logout(request: Request, db: Session = Depends(get_db), usuario: Usuario = D
 # ---------------------------------------------------------------- dashboard
 @router.get("/", response_class=HTMLResponse)
 def dashboard(request: Request, db: Session = Depends(get_db), usuario: Usuario = Depends(usuario_atual)):
-    return render(request, "dashboard.html", usuario, "dashboard", d=consultas.dashboard(db, usuario))
+    from app.services import painel
+
+    return render(request, "dashboard.html", usuario, "dashboard", p=painel.montar(db, usuario))
 
 
 # ---------------------------------------------------------------- importação
-@router.get("/importar", response_class=HTMLResponse)
-def importar_form(request: Request, db: Session = Depends(get_db), usuario: Usuario = Depends(exigir(*GESTAO))):
+def tela_importar(request: Request, db: Session, usuario: Usuario, aba: str | None = None, **extra) -> HTMLResponse:
+    """Tela única de importação: abas XML (BPO), foto de notinha e PDF."""
+    pode_xml = usuario.perfil in GESTAO
+    aba = aba if aba in ("xml", "foto", "pdf") else ("xml" if pode_xml else "foto")
+    if aba == "xml" and not pode_xml:
+        aba = "foto"
     lotes = db.execute(
         select(LoteImportacao).options(selectinload(LoteImportacao.usuario))
-        .order_by(LoteImportacao.id.desc()).limit(15)
-    ).scalars().all()
-    return render(request, "importar.html", usuario, "importar", lotes=lotes, max_arquivos=settings.max_files_per_batch)
+        .order_by(LoteImportacao.id.desc()).limit(10)
+    ).scalars().all() if pode_xml else []
+    rest_q = select(Restaurante).where(Restaurante.ativo.is_(True)).order_by(Restaurante.razao_social)
+    if usuario.perfil == Perfil.RESTAURANTE:
+        rest_q = rest_q.where(Restaurante.id == usuario.restaurante_id)
+    return render(request, "importar.html", usuario, "importar", lotes=lotes, aba=aba, pode_xml=pode_xml,
+                  restaurantes=db.execute(rest_q).scalars().all(), max_arquivos=settings.max_files_per_batch,
+                  max_fotos=settings.ocr_max_arquivos, aviso=request.session.pop("aviso", None), **extra)
+
+
+@router.get("/importar", response_class=HTMLResponse)
+def importar_form(request: Request, aba: str | None = None, db: Session = Depends(get_db),
+                  usuario: Usuario = Depends(exigir(*GESTAO))):
+    return tela_importar(request, db, usuario, aba)
 
 
 @router.post("/importar", response_class=HTMLResponse, dependencies=[Depends(verificar_csrf)])
@@ -127,9 +202,8 @@ async def importar(
     usuario: Usuario = Depends(exigir(*GESTAO)),
 ):
     if len(arquivos) > settings.max_files_per_batch:
-        return render(request, "importar.html", usuario, "importar", lotes=[],
-                      erro=f"Envie no máximo {settings.max_files_per_batch} arquivos por vez.",
-                      max_arquivos=settings.max_files_per_batch)
+        return tela_importar(request, db, usuario, "xml",
+                             erro=f"Envie no máximo {settings.max_files_per_batch} arquivos por vez.")
     recebidos = []
     for arq in arquivos:
         recebidos.append((arq.filename or "sem_nome", await arq.read(settings.max_zip_bytes + 1)))
@@ -138,8 +212,7 @@ async def importar(
                                   descricao=f"Upload de {len(recebidos)} arquivo(s)", ip=ip_cliente(request))
     except ArquivoRecusado as exc:
         db.rollback()
-        return render(request, "importar.html", usuario, "importar", lotes=[], erro=str(exc),
-                      max_arquivos=settings.max_files_per_batch)
+        return tela_importar(request, db, usuario, "xml", erro=str(exc))
     return render(request, "importar_resultado.html", usuario, "importar", r=resultado)
 
 

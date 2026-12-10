@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% block cabecalho %}Produtividade do agente{% endblock %}
+{% block subtitulo %}Quanto da entrada de notas o agente fez sozinho, com que velocidade e o que ainda depende de pessoas.{% endblock %}
 {% block conteudo %}
 {% set ag = m.agente %}
 <div class="barra-periodo">
-  <span class="status-agente {{ 'ok' if ag.ativo else 'parado' }}">{{ '● Agente ativo' if ag.ativo else '● Agente parado' }}</span>
+  <span class="status-agente {{ 'ok' if ag.ativo else 'parado' }}">{{ icone('bot', 'p') }}{{ 'Agente ativo' if ag.ativo else 'Agente parado' }}</span>
   <small>{% if ag.ultima %}último ciclo há {{ ag.minutos_desde_ultimo_ciclo }} min ({{ ag.ultima.processados }} item(ns), {{ ag.ultima.erros }} erro(s)){% else %}nenhum ciclo registrado — inicie o serviço <code>agente</code>{% endif %}</small>
   <nav class="periodos">{% for p in periodos %}<a class="{{ 'ativo' if p == m.periodo }}" href="?periodo={{ p }}">{{ {'24h': 'Últimas 24h', '7d': '7 dias', '30d': '30 dias'}[p] }}</a>{% endfor %}</nav>
 </div>

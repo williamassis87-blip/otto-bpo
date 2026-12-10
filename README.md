@@ -7,6 +7,13 @@ Asura (Colibri). Pessoas atuam só nas exceções e nas aprovações que exigem 
 > **Regra inegociável:** nenhuma nota é lançada no Asura sem confirmação do restaurante,
 > validação fiscal e aprovação independente do BPO. Depois delas, quem lança é o agente.
 
+## Interface
+
+SaaS com menu lateral agrupado (Operação · Cadastros · Gestão) e recolhível, marca clicável que volta ao Dashboard de
+qualquer tela, navegação interna sem recarregar a página, Dashboard executivo (automação × pendências humanas),
+importação única em abas (XML · foto de notinha · PDF) com progresso, página de Aprovações por perfil e layout
+responsivo para celular. Paleta, fonte (Inter) e ícones (Lucide) servidos localmente — compatível com a CSP estrita.
+
 ## OCR Fiscal Inteligente (notinhas)
 
 Tela **Importar notinha**: o restaurante (pelo celular) ou o BPO envia a foto (JPG/PNG/PDF, várias fotos da mesma

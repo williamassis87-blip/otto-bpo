@@ -3,38 +3,74 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block titulo %}{{ app_name }}{% endblock %}</title>
+  <meta name="theme-color" content="#101D32">
+  <title>{% block titulo %}{% if self.cabecalho() %}{{ self.cabecalho()|striptags|trim }} · {% endif %}Importador Inteligente{% endblock %}</title>
+  <link rel="preload" href="/static/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
 </head>
 <body>
+<div id="carregando" aria-hidden="true"></div>
 {% if usuario %}
-<div class="layout">
-  <aside class="sidebar" id="sidebar">
-    <div class="marca">
-      <div class="logo">BPO</div>
-      <div><strong>IMPORTADOR</strong><span>INTELIGENTE</span></div>
-    </div>
-    <nav>
-      {% for chave, rotulo, url, perfis, fase in menu %}
-      <a href="{{ url }}" class="{{ 'ativo' if ativo == chave }}">
-        <span class="num">{{ loop.index }}</span>{{ rotulo }}
-        {% if fase %}<em class="tag-fase">F{{ fase }}</em>{% endif %}
-      </a>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menu principal">
+    {# A marca inteira (símbolo + nome) volta ao Dashboard, de qualquer página. #}
+    <a href="/" class="marca" id="marca" title="Ir para o Dashboard" aria-label="Importador Inteligente — ir para o Dashboard">
+      <span class="marca-simbolo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 3h8l4 4v4"/><path d="M14 3v4h4"/><path d="M6 3v18h6"/><path d="m14 18 2.5 2.5L21 15"/><path d="M9 11h5M9 14.5h3"/>
+        </svg>
+      </span>
+      <span class="marca-nome"><strong>IMPORTADOR</strong><span>INTELIGENTE</span></span>
+    </a>
+    <nav class="menu" id="menu-principal">
+      {% for grupo, itens in menu %}
+      <div class="menu-grupo">
+        <div class="menu-grupo-titulo">{{ grupo|upper }}</div>
+        {% for i in itens %}
+        <a href="{{ i.url }}" class="menu-item {{ 'ativo' if ativo == i.chave }}" data-menu="{{ i.chave }}" title="{{ i.rotulo }}"{% if ativo == i.chave %} aria-current="page"{% endif %}>
+          {{ icone(i.icone) }}<span>{{ i.rotulo }}</span>
+          {% if contadores.get(i.chave) %}<em class="contador" aria-label="{{ contadores[i.chave] }} pendente(s)">{{ contadores[i.chave] }}</em>
+          {% elif i.fase %}<em class="tag-fase">em breve</em>{% endif %}
+        </a>
+        {% endfor %}
+      </div>
       {% endfor %}
     </nav>
-    <div class="guard">🛡️ BPO Guard ativo<br><small>Nenhuma nota é lançada sem dupla aprovação</small></div>
+    <div class="menu-rodape">
+      <div class="selo-guard" title="BPO Guard ativo: nenhuma nota é lançada sem dupla aprovação">{{ icone('shield-check') }}<div>BPO Guard ativo<small>Só lança com dupla aprovação</small></div></div>
+      <button type="button" class="menu-item menu-recolher" id="recolher-menu" aria-label="Recolher ou expandir o menu">{{ icone('panel-left-close') }}<span>Recolher menu</span></button>
+    </div>
   </aside>
-  <div class="conteudo">
+  <div class="fundo-menu" id="fundo-menu"></div>
+
+  <div class="principal" id="app-main">
     <header class="topo">
-      <button class="menu-btn" id="menu-btn" aria-label="Abrir menu">☰</button>
-      <h1>{% block cabecalho %}{% endblock %}</h1>
+      <button type="button" class="botao-icone menu-btn" id="menu-btn" aria-label="Abrir menu">{{ icone('menu') }}</button>
+      <div class="topo-titulo">
+        {% if grupo_ativo %}<span>{{ grupo_ativo }}</span>{{ icone('chevron-right', 'p') }}{% endif %}
+        <strong>{{ item_ativo.rotulo if item_ativo else (self.cabecalho()|striptags|trim) }}</strong>
+      </div>
       <div class="usuario">
-        <span>{{ usuario.nome }} · <small>{{ PERFIL_LABEL[usuario.perfil] }}</small></span>
-        <form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn-link">Sair</button></form>
+        <span class="avatar" aria-hidden="true">{{ iniciais(usuario.nome) }}</span>
+        <span class="usuario-info">{{ usuario.nome }}<small>{{ PERFIL_LABEL[usuario.perfil] }}</small></span>
+        <form method="post" action="/logout" data-nativo><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="botao-icone" title="Sair" aria-label="Sair">{{ icone('log-out') }}</button></form>
       </div>
     </header>
-    <main>{% block conteudo %}{% endblock %}</main>
+    <main id="conteudo">
+      {% if self.cabecalho() %}
+      <div class="pagina-cabecalho">
+        <div>
+          <h1>{% block cabecalho %}{% endblock %}</h1>
+          {% if self.subtitulo() %}<p>{% block subtitulo %}{% endblock %}</p>{% endif %}
+        </div>
+        <div class="pagina-acoes">{% block acoes %}{% endblock %}</div>
+      </div>
+      {% endif %}
+      {% block conteudo %}{% endblock %}
+    </main>
   </div>
 </div>
 {% else %}
