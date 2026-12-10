@@ -43,7 +43,7 @@ h1,h2,h3{letter-spacing:-.01em}
 .marca-simbolo svg{width:20px;height:20px}
 .marca-nome{display:flex;flex-direction:column;line-height:1.1;white-space:nowrap}
 .marca-nome strong{font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1}
-.marca-nome span{font-size:9.5px;font-weight:600;letter-spacing:.2em;color:#8FA3C0;margin-top:4px}
+.marca-nome span{font-size:9.5px;font-weight:600;letter-spacing:.12em;white-space:nowrap;color:#8FA3C0;margin-top:4px}
 .menu{flex:1;overflow-y:auto;overflow-x:hidden;padding:6px 10px 12px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.12) transparent}
 .menu-grupo{margin-top:14px}
 .menu-grupo-titulo{font-size:10.5px;font-weight:600;letter-spacing:.12em;color:#6F829F;padding:0 10px 6px;white-space:nowrap}

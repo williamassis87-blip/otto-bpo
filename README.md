@@ -1,9 +1,14 @@
-# Otto — importador inteligente de notas para BPO
+# Otto — funcionário digital do BPO
+
+**Otto — funcionário digital do BPO.** Automatiza o trabalho operacional de recebimento, interpretação,
+conferência e lançamento de documentos fiscais.
+
+> **Princípio de produto:** se uma funcionalidade não reduz trabalho humano, não aumenta a segurança do
+> lançamento ou não melhora a taxa de automação, ela não é prioridade.
 
 > Antes chamado "BPO Importador Inteligente". Inclui o BPO Guard (antifraude e validação fiscal).
 
-**Funcionário digital** para a entrada de notas de compra dos restaurantes atendidos pelo BPO.
-O agente operacional recebe as NF-e (XML) em volume, lê, confere, prepara e executa a entrada no
+Para a entrada de notas de compra dos restaurantes atendidos pelo BPO, o agente operacional recebe as NF-e (XML) em volume, lê, confere, prepara e executa a entrada no
 Asura (Colibri). Pessoas atuam só nas exceções e nas aprovações que exigem responsabilidade humana.
 
 > **Regra inegociável:** nenhuma nota é lançada no Asura sem confirmação do restaurante,

@@ -1,9 +1,19 @@
-# CLAUDE.md — Otto (importador inteligente de notas para BPO) + BPO Guard
+# CLAUDE.md — Otto (funcionário digital do BPO) + BPO Guard
 
 Este arquivo orienta o Claude Code neste repositório. Leia antes de qualquer alteração.
 A especificação completa do cliente está em `docs/especificacao-original.txt`.
 
 ## O que é
+
+**Otto — funcionário digital do BPO.** Automatiza o trabalho operacional de recebimento, interpretação,
+conferência e lançamento de documentos fiscais.
+
+> **Princípio de produto:** se uma funcionalidade não reduz trabalho humano, não aumenta a segurança do
+> lançamento ou não melhora a taxa de automação, ela não é prioridade.
+
+Use o princípio para decidir prioridades: antes de propor ou construir algo, diga qual dos três efeitos
+(menos trabalho humano, lançamento mais seguro, mais automação) ele produz e como será medido. Se não produzir
+nenhum, não é prioridade — diga isso ao usuário em vez de construir.
 
 **Otto** é o **funcionário digital** da Movvix Gestão (BPO de restaurantes): um agente operacional que
 substitui a execução manual da entrada de notas de compra. Ele recebe os XMLs de NF-e em volume,
@@ -16,7 +26,7 @@ mesmas duas aprovações e a mesma esteira de entrada no Asura.
 
 Pessoas atuam **somente** em: exceções e divergências (quarentena, lançamento rejeitado/incerto,
 vínculo de produto novo), confirmação do restaurante e aprovação do BPO. Todo o resto é do agente.
-Não é um leitor de XML: cada recurso novo deve reduzir trabalho humano e ser medido.
+Não é um leitor de XML: cada recurso novo segue o princípio de produto acima e é medido.
 
 **Indicadores** (`app/services/metricas.py`, tela Produtividade, `GET /api/v1/metricas`): notas
 processadas por hora, % sem intervenção, tempo médio por nota, % de erros e pendentes de intervenção
