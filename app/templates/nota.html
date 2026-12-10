@@ -10,14 +10,64 @@
   <a class="btn" href="/notas/{{ nota.id }}/xml">Baixar XML original</a>
 </section>
 
-{% if nota.ocorrencias %}
-<section class="painel">
-  <h2>Ocorrências BPO Guard</h2>
-  <ul class="ocorrencias">
-  {% for o in nota.ocorrencias %}<li><span class="selo {{ o.nivel.value }}">{{ RISCO_LABEL[o.nivel] }}</span> <strong>{{ o.codigo }}</strong> — {{ o.descricao }} <small>{{ o.criado_em|data_hora }}</small></li>{% endfor %}
-  </ul>
-</section>
+{% if aviso %}<div class="alerta {{ aviso[0] }}">{{ aviso[1] }}</div>{% endif %}
+
+{% if nota.status.value == 'bloqueada' %}
+<div class="alerta erro"><strong>Nota bloqueada</strong>{% if nota.bloqueada_por %} por {{ nota.bloqueada_por.nome }}{% endif %}
+  em {{ nota.bloqueada_em|data_hora }}{% if nota.motivo_bloqueio %}: {{ nota.motivo_bloqueio }}{% endif %}</div>
 {% endif %}
+
+<section class="painel" id="ocorrencias">
+  <h2>BPO Guard {% if nota.analisada_em %}<small class="sub-h">analisada em {{ nota.analisada_em|data_hora }}</small>{% endif %}</h2>
+  {% set pendentes = nota.ocorrencias_pendentes %}
+  {% if not nota.ocorrencias %}<p class="vazio">Nenhuma ocorrência.</p>{% endif %}
+  <ul class="ocorrencias">
+  {% for o in nota.ocorrencias %}
+    {% set t = tipo_ocorrencia(o.codigo) %}
+    <li class="{{ 'oc-resolvida' if o.resolvida }}">
+      <div class="oc-linha">
+        <span class="selo {{ o.nivel.value }}">{{ RISCO_LABEL[o.nivel] }}</span>
+        <strong>{{ t.titulo }}</strong> <small class="mono">{{ o.codigo }}</small>
+        {% if t.impeditiva %}<span class="selo critico">impeditiva</span>{% endif %}
+        {% if o.resolvida %}<span class="selo baixo">{{ 'superada' if o.superada else 'resolvida' }}</span>{% else %}<span class="selo">pendente</span>{% endif %}
+      </div>
+      <div>{{ o.descricao }} <small>· {{ o.criado_em|data_hora }}</small></div>
+      {% if o.resolvida %}
+        <div class="oc-resolucao">{{ 'Superada pelo BPO Guard' if o.superada else 'Resolvida por ' ~ (o.resolvida_por.nome if o.resolvida_por else '—') }}
+          em {{ o.resolvida_em|data_hora }}{% if o.justificativa %}: “{{ o.justificativa }}”{% endif %}</div>
+      {% elif t.so_sistema %}
+        <div class="nota-info">{{ t.como_resolver }}</div>
+      {% elif pode_conferir and not t.impeditiva and nota.status.value not in ('bloqueada', 'lancada') %}
+        <details class="oc-form"><summary>Resolver com justificativa</summary>
+          <form method="post" action="/notas/{{ nota.id }}/ocorrencias/{{ o.id }}/resolver">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <textarea name="justificativa" required minlength="{{ justificativa_minima }}" rows="2"
+              placeholder="O que foi verificado e por que a ocorrência pode ser aceita (mín. {{ justificativa_minima }} caracteres)"></textarea>
+            <button class="btn pequeno primario">Registrar resolução</button>
+          </form></details>
+      {% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+
+  {% if pode_conferir and nota.status.value not in ('bloqueada', 'lancada') %}
+  <div class="acoes-guard">
+    <form method="post" action="/notas/{{ nota.id }}/reanalisar"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn">Reanalisar</button></form>
+    <form method="post" action="/notas/{{ nota.id }}/consultar-sefaz"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn" {{ 'disabled' if not sefaz_configurada }} title="{{ 'Certificado A1 não configurado' if not sefaz_configurada else 'Consulta oficial NFeConsultaProtocolo4' }}">Consultar SEFAZ</button></form>
+    {% if nota.status.value == 'quarentena' %}
+    <form method="post" action="/notas/{{ nota.id }}/liberar"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn primario">Liberar da quarentena</button></form>
+    {% endif %}
+    <details class="oc-form bloqueio"><summary>Bloquear nota</summary>
+      <form method="post" action="/notas/{{ nota.id }}/bloquear"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <textarea name="motivo" required minlength="{{ justificativa_minima }}" rows="2" placeholder="Motivo do bloqueio (mín. {{ justificativa_minima }} caracteres)"></textarea>
+        <button class="btn pequeno perigo">Confirmar bloqueio</button></form></details>
+  </div>
+  {% endif %}
+  {% if nota.quarentena_liberada_em %}<p class="nota-info">Liberada da quarentena por {{ nota.quarentena_liberada_por.nome if nota.quarentena_liberada_por else '—' }} em {{ nota.quarentena_liberada_em|data_hora }}.</p>{% endif %}
+</section>
 
 <section class="grade-2">
   <div class="painel"><h2>Fornecedor (emitente)</h2>
@@ -61,7 +111,23 @@
       <dt>Protocolo</dt><dd>{{ nota.protocolo_numero or '—' }} {% if nota.protocolo_cstat %}(cStat {{ nota.protocolo_cstat }}){% endif %}</dd>
       <dt>Chave (DV)</dt><dd>{{ '✅ válida' if nota.chave_dv_valido else '❌ inválida' }}</dd>
       <dt>Chave x conteúdo</dt><dd>{{ '✅ consistente' if nota.chave_consistente else '❌ divergente' }}</dd>
+      <dt>Situação na SEFAZ</dt><dd><span class="selo sefaz-{{ nota.sefaz_situacao.value }}">{{ nota.sefaz_label }}</span></dd>
+      {% if nota.sefaz_consultada_em %}<dt>Última consulta</dt><dd>{{ nota.sefaz_consultada_em|data_hora }}{% if nota.sefaz_cstat %} (cStat {{ nota.sefaz_cstat }}){% endif %}</dd>{% endif %}
     </dl>
-    <p class="nota-info">Protocolo dentro do XML não prova a situação atual. A consulta oficial à SEFAZ entra na Fase 3.</p></div>
+    <p class="nota-info">Protocolo dentro do XML não prova a situação atual: vale a consulta oficial à SEFAZ.</p></div>
 </section>
+
+{% if nota.consultas_sefaz %}
+<section class="painel">
+  <h2>Consultas à SEFAZ</h2>
+  <div class="tabela-rolagem">
+  <table><thead><tr><th>Data</th><th>Provedor</th><th>Situação</th><th>cStat / motivo</th><th>Eventos</th></tr></thead><tbody>
+  {% for c in nota.consultas_sefaz %}
+    <tr><td>{{ c.consultado_em|data_hora }}</td><td>{{ c.provedor }}</td><td>{{ c.situacao.value }}</td>
+      <td>{{ c.cstat or '—' }} {{ c.motivo or '' }}{% if c.erro %}<br><small>{{ c.erro }}</small>{% endif %}</td>
+      <td><small>{{ c.eventos or '—' }}</small></td></tr>
+  {% endfor %}
+  </tbody></table></div>
+</section>
+{% endif %}
 {% endblock %}

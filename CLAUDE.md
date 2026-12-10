@@ -18,7 +18,7 @@ preparar o lançamento no **Asura** (retaguarda do Colibri).
 5. **Não simular API inexistente** (Asura, SEFAZ, WhatsApp). Sem documentação oficial → implementar interface + documentar alternativas, nunca um mock fingindo produção.
 6. **Nunca criar produto duplicado automaticamente.** Sugerir correspondência, exigir confirmação humana.
 7. Toda ação relevante passa por `app.audit.registrar(...)` **na mesma transação** da ação.
-8. `audit_log` e `xml_arquivos` são somente inclusão (trigger em `sql/audit_imutavel.sql`). Não remover.
+8. `audit_log`, `xml_arquivos` e `consultas_sefaz` são somente inclusão (trigger em `sql/audit_imutavel.sql` e nas migrações). Não remover.
 9. O status `lancada` só pode ser gravado após retorno de sucesso do Asura (Fase 6).
 
 ## Stack e comandos
@@ -26,8 +26,8 @@ preparar o lançamento no **Asura** (retaguarda do Colibri).
 - Python 3.12+, FastAPI, SQLAlchemy 2, PostgreSQL 16, lxml, Jinja2 (server-side), sem framework JS.
 - Rodar: `uvicorn app.main:create_app --factory --reload`
 - Testes: `pytest` (SQLite) e `TEST_DATABASE_URL=... pytest` (PostgreSQL, apaga o banco de teste). **Rodar os dois antes de concluir qualquer fase.**
-- CLI: `python -m app.cli {init-db|criar-admin|criar-restaurante|varrer-pasta|monitorar-pasta|buscar-email|verificar-auditoria}`
-- Tabelas são criadas por `Base.metadata.create_all`. **Ao iniciar a Fase 3, introduzir Alembic** (migração inicial = esquema atual) antes de alterar modelos, porque já haverá dados em produção.
+- CLI: `python -m app.cli {init-db|criar-admin|criar-restaurante|varrer-pasta|monitorar-pasta|buscar-email|verificar-auditoria|guard-analisar|consultar-sefaz}`
+- **Banco versionado com Alembic** (`migrations/`). `init-db` aplica as migrações e marca automaticamente na revisão `0001` um banco legado criado por `create_all`. Para alterar modelos: edite `app/models.py`, gere `alembic revision --autogenerate -m "..."`, **revise o arquivo** (nomes de FK, `batch_alter_table` para o SQLite, `server_default` para colunas NOT NULL novas) e rode os testes (`tests/test_migracoes.py` compara o esquema migrado com os modelos). Nunca edite uma migração já aplicada em produção.
 
 ## Convenções
 
@@ -37,14 +37,15 @@ preparar o lançamento no **Asura** (retaguarda do Colibri).
 - Consultas de leitura usam `consultas.escopo(...)`: usuário de restaurante só vê o próprio restaurante.
 - Formulários POST exigem CSRF (`Depends(verificar_csrf)`); API usa cabeçalho `X-CSRF-Token`.
 - CSP estrita: nada de `<script>` ou `style=` inline; JS em `app/static/app.js`.
-- Todo recurso novo vem com teste em `tests/`. Use `tests/nfe_factory.py` para gerar XMLs.
+- Todo recurso novo vem com teste em `tests/`. Use `tests/nfe_factory.py` para gerar XMLs (emissão relativa a hoje; parâmetros `vnf`, `vprod`, `tp_amb`, `fin_nfe`, `tp_nf`, `emissao` para simular irregularidades).
+- Regra nova do BPO Guard: função em `app/guard/regras.py` com `@regra(nome, codigos)`, código novo em `app/guard/catalogo.py` (título + `impeditiva`/`superavel`/`so_sistema`), descrição determinística e `referencia` quando houver mais de um achado por código. Ações humanas só por `guard.resolver_ocorrencia`, `guard.liberar_quarentena` e `guard.bloquear_nota` (validam perfil e justificativa no backend).
 - Dados de exemplo são sempre fictícios.
 
 ## Estado atual
 
 - [x] **Fase 1** — estrutura, banco, login, perfis, dashboard, auditoria imutável.
 - [x] **Fase 2** — parser NF-e 4.00 seguro, upload único/múltiplo/ZIP, pasta monitorada, e-mail IMAP, API, duplicidade por hash e chave, quarentena preliminar.
-- [ ] **Fase 3** — BPO Guard completo
+- [x] **Fase 3** — BPO Guard: Alembic, motor de regras plugável, 26 códigos de ocorrência, consulta SEFAZ (cliente oficial pronto, **desligado até instalar o certificado A1 e validar os endereços em homologação** — `docs/sefaz.md`), tela Conferência fiscal com resolução justificada, liberação e bloqueio.
 - [ ] **Fase 4** — Confirmação do restaurante + dupla aprovação
 - [ ] **Fase 5** — Cadastro inteligente de produtos
 - [ ] **Fase 6** — Integração Asura
@@ -52,17 +53,18 @@ preparar o lançamento no **Asura** (retaguarda do Colibri).
 
 ## Roteiro das próximas fases
 
-### Fase 3 — BPO Guard (`app/guard/`)
-- Motor de regras plugável: cada regra = função que recebe a nota e devolve ocorrências (código, descrição, nível).
-- Regras: integridade/estrutura (já parcial na importação), chave (já feito), **situação atual na SEFAZ** (NFeConsultaProtocolo 4.00 via web service oficial com certificado A1 do BPO — ou provedor autorizado; sem certificado, deixar a regra como "não verificada" e não aprovar), canceladas (cStat 101/135/155 e eventos), duplicadas (já feito), CNPJ destinatário (já feito), fornecedor desconhecido (já feito), **divergência de valores** (soma itens x vProd, vNF = vProd − vDesc + vFrete + vSeg + vOutro + vST + vIPI…, tolerância de centavos), **produtos/quantidades fora do histórico** (média/desvio por fornecedor+produto+restaurante; preço unitário fora de faixa; item nunca comprado).
-- Classificação final baixo/médio/alto/crítico; alto/crítico → quarentena; resto → `aguardando_restaurante`.
-- Tela "Conferência fiscal": fila de quarentena com resolução de ocorrências (justificativa obrigatória, auditada).
+### Fase 3 — BPO Guard (`app/guard/`) — concluída
+- `motor.py`: regras plugáveis (`@regra`), deduplicação por (código, referência), ocorrências superadas automaticamente só para códigos `superavel`, regra com defeito vira `REGRA_COM_FALHA` (alto → quarentena), savepoint por regra.
+- Status: RECEBIDA → QUARENTENA (alto/crítico pendente ou sem restaurante) ou AGUARDANDO_RESTAURANTE. Reanálise pode mandar de volta para quarentena notas em AGUARDANDO_RESTAURANTE/AGUARDANDO_BPO/APROVADA. Quarentena só sai por `liberar_quarentena` (humano). BLOQUEADA/LANCADA nunca mudam.
+- `nota.quarentena_liberada_por_id` e `ocorrencia.resolvida_por_id` existem para a regra de segregação da Fase 4.
+- Pendências conhecidas: conferir endereços SEFAZ/mapa de UFs no Portal Nacional e homologar com o certificado real; verificação da assinatura digital (XMLDSig) do XML ainda não implementada; importação de XML de evento (cancelamento enviado pelo fornecedor) não suportada.
 
 ### Fase 4 — Confirmação e dupla aprovação
 - Link seguro por nota para o responsável do restaurante: token aleatório de uso único, com expiração, guardado como hash; exige login do usuário de restaurante (ou OTP). Perguntas: reconhece a compra, recebeu, produtos corretos, quantidades corretas, divergências + observações + anexos (fotos do canhoto/mercadoria).
 - Registrar usuário, data/hora, IP, respostas e evidências (evidências também imutáveis).
 - Sem confirmação no prazo → `bloqueada`.
-- Etapa 2 (BPO) só libera se etapa 1 = confirmada **e** aprovador ≠ quem confirmou ≠ quem resolveu a quarentena (checar por `usuario_id`, no backend, com teste).
+- Etapa 2 (BPO) só libera se etapa 1 = confirmada **e** aprovador ≠ quem confirmou ≠ quem resolveu a quarentena (checar por `usuario_id`, no backend, com teste: comparar com `nota.quarentena_liberada_por_id` e todos os `ocorrencias.resolvida_por_id` da nota).
+- Etapa 2 também exige `nota.sefaz_situacao == AUTORIZADA` (reconsultar a SEFAZ no momento da aprovação) e nenhuma ocorrência alta/crítica pendente.
 - Notificação ao restaurante (e-mail agora; WhatsApp quando a API oficial estiver contratada).
 
 ### Fase 5 — Cadastro inteligente de produtos

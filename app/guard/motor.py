@@ -238,6 +238,8 @@ def resolver_ocorrencia(
         raise GuardErro("A nota está bloqueada ou lançada: as ocorrências não podem mais ser alteradas.")
     if ocorrencia.resolvida:
         raise GuardErro("Esta ocorrência já foi resolvida.")
+    if tipo(ocorrencia.codigo).so_sistema:
+        raise GuardErro(f"A ocorrência {ocorrencia.codigo} não aceita justificativa. {tipo(ocorrencia.codigo).como_resolver}")
     if tipo(ocorrencia.codigo).impeditiva:
         raise GuardErro(f"A ocorrência {ocorrencia.codigo} é impeditiva: não pode ser resolvida por justificativa. "
                         "A nota deve ser bloqueada.")

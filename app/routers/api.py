@@ -63,8 +63,15 @@ def _nota_completa(n: NotaFiscal) -> dict:
             "impostos": {"icms": str(i.valor_icms), "ipi": str(i.valor_ipi), "pis": str(i.valor_pis),
                          "cofins": str(i.valor_cofins)},
         } for i in n.itens],
-        ocorrencias=[{"codigo": o.codigo, "descricao": o.descricao, "nivel": o.nivel.value,
-                      "resolvida": o.resolvida, "criado_em": o.criado_em.isoformat()} for o in n.ocorrencias],
+        ocorrencias=[{"id": o.id, "codigo": o.codigo, "referencia": o.referencia, "descricao": o.descricao,
+                      "nivel": o.nivel.value, "resolvida": o.resolvida, "superada": o.superada,
+                      "resolvida_por_id": o.resolvida_por_id, "justificativa": o.justificativa,
+                      "resolvida_em": o.resolvida_em.isoformat() if o.resolvida_em else None,
+                      "criado_em": o.criado_em.isoformat()} for o in n.ocorrencias],
+        sefaz={"situacao": n.sefaz_situacao.value, "cstat": n.sefaz_cstat, "motivo": n.sefaz_motivo,
+               "consultada_em": n.sefaz_consultada_em.isoformat() if n.sefaz_consultada_em else None},
+        analisada_em=n.analisada_em.isoformat() if n.analisada_em else None,
+        quarentena_liberada_por_id=n.quarentena_liberada_por_id,
     )
     return d
 

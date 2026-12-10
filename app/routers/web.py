@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import audit
+from app import audit, guard
 from app.auth import (
     autenticar,
     exigir,
@@ -24,6 +24,7 @@ from app.models import (
     Fornecedor,
     LoteImportacao,
     NotaFiscal,
+    Ocorrencia,
     OrigemImportacao,
     Perfil,
     Restaurante,
@@ -43,7 +44,7 @@ MENU = [
     ("dashboard", "Dashboard", "/", None, None),
     ("importar", "Importar XML", "/importar", GESTAO, None),
     ("fila", "Fila de notas", "/notas", None, None),
-    ("conferencia", "Conferência fiscal", "/em-breve/conferencia", LEITURA_AMPLA, 3),
+    ("conferencia", "Conferência fiscal", "/conferencia", LEITURA_AMPLA, None),
     ("aprovacoes", "Aprovações", "/em-breve/aprovacoes", None, 4),
     ("fornecedores", "Fornecedores", "/fornecedores", LEITURA_AMPLA, None),
     ("produtos", "Produtos", "/em-breve/produtos", LEITURA_AMPLA, 5),
@@ -53,7 +54,6 @@ MENU = [
     ("configuracoes", "Configurações", "/configuracoes", (Perfil.ADMIN,), None),
 ]
 FASES = {
-    "conferencia": (3, "Motor antifraude BPO Guard e validações fiscais (consulta oficial à SEFAZ)."),
     "aprovacoes": (4, "Confirmação do restaurante e dupla aprovação independente."),
     "produtos": (5, "Cadastro inteligente: relacionamento XML x produto Asura e conversão de unidades."),
     "relatorios": (7, "Relatórios gerenciais e exportações."),
@@ -70,6 +70,11 @@ def render(request: Request, template: str, usuario: Usuario | None, ativo: str 
 
 def redirect(url: str) -> RedirectResponse:
     return RedirectResponse(url, status_code=303)
+
+
+def avisar(request: Request, mensagem: str, tipo: str = "ok") -> None:
+    """Mensagem exibida uma única vez na próxima tela (padrão post/redirect/get)."""
+    request.session["aviso"] = [tipo, mensagem]
 
 
 # ---------------------------------------------------------------- login
@@ -181,7 +186,9 @@ def nota_detalhe(nota_id: int, request: Request, db: Session = Depends(get_db),
     nota = consultas.obter_nota(db, usuario, nota_id)
     if not nota:
         return render(request, "erro.html", usuario, mensagem="Nota não encontrada.")
-    return render(request, "nota.html", usuario, "fila", nota=nota)
+    return render(request, "nota.html", usuario, "fila", nota=nota, aviso=request.session.pop("aviso", None),
+                  pode_conferir=usuario.perfil in GESTAO, sefaz_configurada=settings.sefaz_configurada,
+                  justificativa_minima=guard.motor.JUSTIFICATIVA_MINIMA)
 
 
 @router.get("/notas/{nota_id}/xml")
@@ -195,6 +202,114 @@ def nota_xml(nota_id: int, request: Request, db: Session = Depends(get_db), usua
         nota.xml.conteudo, media_type="application/xml",
         headers={"Content-Disposition": f'attachment; filename="{nota.chave_acesso}.xml"'},
     )
+
+
+# ---------------------------------------------------------------- BPO Guard / conferência fiscal
+@router.get("/conferencia", response_class=HTMLResponse)
+def conferencia(request: Request, nivel: str | None = None, codigo: str | None = None,
+                db: Session = Depends(get_db), usuario: Usuario = Depends(exigir(*LEITURA_AMPLA))):
+    fila_q = consultas.fila_conferencia(db, usuario, nivel, codigo)
+    return render(request, "conferencia.html", usuario, "conferencia", **fila_q, nivel=nivel or "",
+                  codigo=codigo or "", sefaz_configurada=settings.sefaz_configurada)
+
+
+def _nota_gestao(db: Session, usuario: Usuario, nota_id: int) -> NotaFiscal | None:
+    return consultas.obter_nota(db, usuario, nota_id)
+
+
+@router.post("/notas/{nota_id}/ocorrencias/{oid}/resolver", dependencies=[Depends(verificar_csrf)])
+def resolver_ocorrencia(nota_id: int, oid: int, request: Request, justificativa: str = Form(""),
+                        db: Session = Depends(get_db), usuario: Usuario = Depends(exigir(*GESTAO))):
+    oc = db.get(Ocorrencia, oid)
+    if not oc or oc.nota_id != nota_id:
+        return render(request, "erro.html", usuario, mensagem="Ocorrência não encontrada.")
+    try:
+        guard.resolver_ocorrencia(db, oc, usuario, justificativa, ip_cliente(request))
+        db.commit()
+        avisar(request, f"Ocorrência {oc.codigo} resolvida.")
+    except guard.GuardErro as exc:
+        db.rollback()
+        avisar(request, str(exc), "erro")
+    return redirect(f"/notas/{nota_id}#ocorrencias")
+
+
+@router.post("/notas/{nota_id}/reanalisar", dependencies=[Depends(verificar_csrf)])
+def reanalisar(nota_id: int, request: Request, db: Session = Depends(get_db),
+               usuario: Usuario = Depends(exigir(*GESTAO))):
+    nota = _nota_gestao(db, usuario, nota_id)
+    if not nota:
+        return render(request, "erro.html", usuario, mensagem="Nota não encontrada.")
+    r = guard.analisar(db, nota, usuario, motivo="reanalise_manual", ip=ip_cliente(request))
+    db.commit()
+    avisar(request, f"Reanálise concluída: {len(r.novas)} ocorrência(s) nova(s), {len(r.superadas)} superada(s). "
+                    f"Status: {nota.status_label}.")
+    return redirect(f"/notas/{nota_id}")
+
+
+@router.post("/notas/{nota_id}/consultar-sefaz", dependencies=[Depends(verificar_csrf)])
+def consultar_sefaz(nota_id: int, request: Request, db: Session = Depends(get_db),
+                    usuario: Usuario = Depends(exigir(*GESTAO))):
+    nota = _nota_gestao(db, usuario, nota_id)
+    if not nota:
+        return render(request, "erro.html", usuario, mensagem="Nota não encontrada.")
+    try:
+        guard.consultar_nota(db, nota, usuario=usuario, ip=ip_cliente(request))
+        db.commit()
+        avisar(request, f"SEFAZ consultada: {nota.sefaz_label}.", "ok" if nota.sefaz_situacao.value == "autorizada"
+               else "erro")
+    except guard.SefazNaoConfigurada as exc:
+        db.rollback()
+        avisar(request, str(exc), "erro")
+    return redirect(f"/notas/{nota_id}")
+
+
+@router.post("/notas/{nota_id}/liberar", dependencies=[Depends(verificar_csrf)])
+def liberar(nota_id: int, request: Request, db: Session = Depends(get_db),
+            usuario: Usuario = Depends(exigir(*GESTAO))):
+    nota = _nota_gestao(db, usuario, nota_id)
+    if not nota:
+        return render(request, "erro.html", usuario, mensagem="Nota não encontrada.")
+    try:
+        r = guard.liberar_quarentena(db, nota, usuario, ip_cliente(request))
+        db.commit()  # grava a reanálise mesmo quando a liberação é recusada
+        if r.liberada:
+            avisar(request, "Nota liberada da quarentena: aguardando confirmação do restaurante.")
+        else:
+            motivo = (f"{len(r.pendencias)} ocorrência(s) de risco alto/crítico pendente(s)" if r.pendencias
+                      else "restaurante não identificado")
+            avisar(request, f"Liberação recusada: {motivo}.", "erro")
+    except guard.GuardErro as exc:
+        db.rollback()
+        avisar(request, str(exc), "erro")
+    return redirect(f"/notas/{nota_id}")
+
+
+@router.post("/notas/{nota_id}/bloquear", dependencies=[Depends(verificar_csrf)])
+def bloquear(nota_id: int, request: Request, motivo: str = Form(""), db: Session = Depends(get_db),
+             usuario: Usuario = Depends(exigir(*GESTAO))):
+    nota = _nota_gestao(db, usuario, nota_id)
+    if not nota:
+        return render(request, "erro.html", usuario, mensagem="Nota não encontrada.")
+    try:
+        guard.bloquear_nota(db, nota, usuario, motivo, ip_cliente(request))
+        db.commit()
+        avisar(request, "Nota bloqueada.")
+    except guard.GuardErro as exc:
+        db.rollback()
+        avisar(request, str(exc), "erro")
+    return redirect(f"/notas/{nota_id}")
+
+
+def _reanalisar_abertas(db: Session, usuario: Usuario, request: Request, filtro, motivo: str) -> int:
+    """Reanalisa as notas em aberto afetadas por um cadastro (mesma transação do cadastro)."""
+    from app.models import StatusNota
+
+    notas = db.execute(
+        select(NotaFiscal).where(filtro, NotaFiscal.status.not_in((StatusNota.BLOQUEADA, StatusNota.LANCADA)))
+    ).scalars().all()
+    for nota in notas:
+        guard.analisar(db, nota, usuario, motivo=motivo, ip=ip_cliente(request))
+    return len(notas)
 
 
 # ---------------------------------------------------------------- fornecedores
@@ -214,6 +329,7 @@ def homologar(fid: int, request: Request, db: Session = Depends(get_db), usuario
         f.homologado = True
         audit.registrar(db, "fornecedor.homologado", usuario, "fornecedor", f.id,
                         {"cnpj": f.cnpj, "razao_social": f.razao_social}, ip_cliente(request))
+        _reanalisar_abertas(db, usuario, request, NotaFiscal.fornecedor_id == f.id, "fornecedor_homologado")
         db.commit()
     return redirect("/fornecedores")
 
@@ -254,6 +370,8 @@ def criar_restaurante(
     db.flush()
     audit.registrar(db, "restaurante.criado", usuario, "restaurante", r.id, {"cnpj": r.cnpj, "razao_social": r.razao_social},
                     ip_cliente(request))
+    _reanalisar_abertas(db, usuario, request, (NotaFiscal.destinatario_cnpj == r.cnpj) & NotaFiscal.restaurante_id.is_(None),
+                        "restaurante_cadastrado")
     db.commit()
     return redirect("/restaurantes")
 

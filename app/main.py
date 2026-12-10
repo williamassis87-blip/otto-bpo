@@ -22,7 +22,7 @@ def create_app(secret_key: str | None = None, cookie_secure: bool | None = None)
     if not chave or len(chave) < 32:
         raise RuntimeError("Defina SECRET_KEY com pelo menos 32 caracteres (veja .env.example).")
 
-    app = FastAPI(title=settings.app_name, version="0.2.0", docs_url="/api/docs", redoc_url=None,
+    app = FastAPI(title=settings.app_name, version="0.3.0", docs_url="/api/docs", redoc_url=None,
                   openapi_url="/api/openapi.json")
     app.add_middleware(
         SessionMiddleware,

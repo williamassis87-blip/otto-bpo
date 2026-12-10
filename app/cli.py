@@ -7,6 +7,8 @@
     python -m app.cli monitorar-pasta [--intervalo 30]
     python -m app.cli buscar-email
     python -m app.cli verificar-auditoria
+    python -m app.cli guard-analisar [--pendentes | --abertas | --nota ID]
+    python -m app.cli consultar-sefaz [--limite 200]
 """
 from __future__ import annotations
 
@@ -82,6 +84,13 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--intervalo", type=int, default=30)
     sub.add_parser("buscar-email")
     sub.add_parser("verificar-auditoria")
+    g = sub.add_parser("guard-analisar", help="Roda o BPO Guard nas notas")
+    grupo = g.add_mutually_exclusive_group(required=True)
+    grupo.add_argument("--pendentes", action="store_true", help="notas com status 'recebida' (ex.: importadas antes da Fase 3)")
+    grupo.add_argument("--abertas", action="store_true", help="todas as notas não bloqueadas e não lançadas")
+    grupo.add_argument("--nota", type=int, help="uma nota específica")
+    c = sub.add_parser("consultar-sefaz", help="Consulta na SEFAZ as notas ainda não verificadas (agende no cron)")
+    c.add_argument("--limite", type=int, default=200)
     args = p.parse_args(argv)
 
     if args.cmd == "init-db":
@@ -125,10 +134,60 @@ def main(argv: list[str] | None = None) -> int:
 
             for item in buscar_emails(db):
                 print(item)
+        elif args.cmd == "guard-analisar":
+            return _guard_analisar(db, args)
+        elif args.cmd == "consultar-sefaz":
+            return _consultar_sefaz(db, args.limite)
         elif args.cmd == "verificar-auditoria":
             ok, falha = audit.verificar_cadeia(db)
             print("Cadeia de auditoria íntegra." if ok else f"ADULTERAÇÃO DETECTADA a partir do registro {falha}.")
             return 0 if ok else 2
+    return 0
+
+
+def _guard_analisar(db, args) -> int:
+    from app import guard
+    from app.models import NotaFiscal, StatusNota
+
+    stmt = select(NotaFiscal.id)
+    if args.nota:
+        stmt = stmt.where(NotaFiscal.id == args.nota)
+    elif args.pendentes:
+        stmt = stmt.where(NotaFiscal.status == StatusNota.RECEBIDA)
+    else:
+        stmt = stmt.where(NotaFiscal.status.not_in((StatusNota.BLOQUEADA, StatusNota.LANCADA)))
+    ids = db.execute(stmt.order_by(NotaFiscal.id)).scalars().all()
+    for nid in ids:  # uma transação por nota: um problema não perde o trabalho das demais
+        nota = db.get(NotaFiscal, nid)
+        r = guard.analisar(db, nota, motivo="cli")
+        db.commit()
+        print(f"nota {nid}: {r.status_anterior.value} -> {r.status_novo.value} (risco {r.nivel.value}, "
+              f"{len(r.novas)} nova(s), {len(r.superadas)} superada(s))")
+    print(f"{len(ids)} nota(s) analisada(s).")
+    return 0
+
+
+def _consultar_sefaz(db, limite: int) -> int:
+    from app import guard
+    from app.models import NotaFiscal, SituacaoSefaz, StatusNota
+
+    cliente = guard.cliente_padrao()
+    if cliente is None:
+        print("Consulta à SEFAZ não configurada (SEFAZ_CERT_PEM / SEFAZ_KEY_PEM). Nada foi consultado.",
+              file=sys.stderr)
+        return 1
+    ids = db.execute(
+        select(NotaFiscal.id).where(
+            NotaFiscal.sefaz_situacao.in_((SituacaoSefaz.NAO_VERIFICADA, SituacaoSefaz.ERRO, SituacaoSefaz.INEXISTENTE)),
+            NotaFiscal.status.not_in((StatusNota.BLOQUEADA, StatusNota.LANCADA)),
+        ).order_by(NotaFiscal.id).limit(limite)
+    ).scalars().all()
+    for nid in ids:
+        nota = db.get(NotaFiscal, nid)
+        guard.consultar_nota(db, nota, cliente)
+        db.commit()
+        print(f"nota {nid}: {nota.sefaz_label} -> {nota.status_label}")
+    print(f"{len(ids)} nota(s) consultada(s).")
     return 0
 
 

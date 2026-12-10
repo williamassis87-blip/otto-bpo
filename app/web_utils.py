@@ -8,6 +8,8 @@ from zoneinfo import ZoneInfo
 from fastapi.templating import Jinja2Templates
 
 from app.config import settings
+from app.guard.catalogo import tipo as tipo_ocorrencia
+from app.guard.catalogo import titulo as titulo_ocorrencia
 from app.models import STATUS_LABEL, NivelRisco, Perfil, StatusNota
 
 FUSO = ZoneInfo("America/Sao_Paulo")
@@ -62,4 +64,5 @@ templates.env.filters.update(
 templates.env.globals.update(
     app_name=settings.app_name, STATUS_LABEL=STATUS_LABEL, StatusNota=StatusNota,
     RISCO_LABEL=RISCO_LABEL, PERFIL_LABEL=PERFIL_LABEL, Perfil=Perfil,
+    titulo_ocorrencia=titulo_ocorrencia, tipo_ocorrencia=tipo_ocorrencia,
 )

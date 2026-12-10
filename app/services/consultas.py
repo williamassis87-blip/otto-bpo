@@ -7,8 +7,10 @@ from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import (
+    ORDEM_RISCO,
     ArquivoRecebido,
     Fornecedor,
+    NivelRisco,
     NotaFiscal,
     Ocorrencia,
     Perfil,
@@ -131,7 +133,45 @@ def listar_notas(
 def obter_nota(db: Session, usuario: Usuario, nota_id: int) -> NotaFiscal | None:
     return db.execute(
         escopo(select(NotaFiscal).where(NotaFiscal.id == nota_id), usuario).options(
-            selectinload(NotaFiscal.itens), selectinload(NotaFiscal.ocorrencias),
+            selectinload(NotaFiscal.itens),
+            selectinload(NotaFiscal.ocorrencias).selectinload(Ocorrencia.resolvida_por),
             selectinload(NotaFiscal.restaurante), selectinload(NotaFiscal.fornecedor),
+            selectinload(NotaFiscal.consultas_sefaz), selectinload(NotaFiscal.quarentena_liberada_por),
+            selectinload(NotaFiscal.bloqueada_por),
         )
     ).scalar_one_or_none()
+
+
+def fila_conferencia(db: Session, usuario: Usuario, nivel: str | None = None, codigo: str | None = None) -> dict:
+    """Notas em quarentena (tela Conferência fiscal), mais graves e mais antigas primeiro."""
+    stmt = escopo(select(NotaFiscal).where(NotaFiscal.status == StatusNota.QUARENTENA), usuario)
+    if nivel:
+        try:
+            stmt = stmt.where(NotaFiscal.nivel_risco == NivelRisco(nivel))
+        except ValueError:
+            pass
+    if codigo:
+        stmt = stmt.where(NotaFiscal.id.in_(
+            select(Ocorrencia.nota_id).where(Ocorrencia.codigo == codigo, Ocorrencia.resolvida.is_(False))
+        ))
+    notas = db.execute(
+        stmt.options(selectinload(NotaFiscal.ocorrencias), selectinload(NotaFiscal.restaurante))
+        .order_by(NotaFiscal.importado_em, NotaFiscal.id).limit(500)
+    ).scalars().all()
+    ordem = {n: i for i, n in enumerate(ORDEM_RISCO)}
+    notas = sorted(notas, key=lambda n: -ordem.get(n.nivel_risco or NivelRisco.BAIXO, 0))
+    por_codigo = db.execute(
+        escopo(
+            select(Ocorrencia.codigo, func.count()).join(NotaFiscal)
+            .where(NotaFiscal.status == StatusNota.QUARENTENA, Ocorrencia.resolvida.is_(False))
+            .group_by(Ocorrencia.codigo).order_by(func.count().desc()),
+            usuario,
+        )
+    ).all()
+    por_nivel_enum = dict(db.execute(
+        escopo(select(NotaFiscal.nivel_risco, func.count()).where(NotaFiscal.status == StatusNota.QUARENTENA)
+               .group_by(NotaFiscal.nivel_risco), usuario)
+    ).all())
+    por_nivel = {(k.value if k else "baixo"): v for k, v in por_nivel_enum.items()}
+    return {"notas": notas, "por_codigo": por_codigo, "por_nivel": por_nivel,
+            "total_quarentena": sum(por_nivel.values())}

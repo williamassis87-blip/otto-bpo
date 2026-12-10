@@ -21,6 +21,8 @@ exemplos = {
     "03_destinatario_desconhecido.xml": nfe_xml(numero="3001", dest_cnpj="99888777000166", dest_nome="EMPRESA ESTRANHA LTDA", cnf="33333333"),
     "04_sem_protocolo.xml": nfe_xml(numero="4001", com_protocolo=False, cnf="44444444"),
     "05_cancelada_cstat101.xml": nfe_xml(numero="5001", cstat="101", cnf="55555555"),
+    "06_total_divergente.xml": nfe_xml(numero="6001", vnf="1287.70", cnf="66666666"),
+    "07_ambiente_homologacao.xml": nfe_xml(numero="7001", tp_amb="2", cnf="77777777"),
 }
 for nome, conteudo in exemplos.items():
     (destino / nome).write_bytes(conteudo)

@@ -6,7 +6,7 @@ restaurantes atendidos pelo BPO, **antes** de qualquer lançamento no Asura (Col
 > **Regra inegociável:** nenhuma nota é lançada no Asura sem confirmação do restaurante,
 > validação fiscal e aprovação independente do BPO. O sistema nunca lança nada sozinho.
 
-## O que já funciona (Fases 1 e 2)
+## O que já funciona (Fases 1, 2 e 3)
 
 **Fase 1 — estrutura, banco, login e dashboard**
 - PostgreSQL com modelo completo (restaurantes, usuários, fornecedores, notas, itens, XML original, ocorrências, lotes, arquivos recebidos, auditoria).
@@ -27,6 +27,13 @@ restaurantes atendidos pelo BPO, **antes** de qualquer lançamento no Asura (Col
 - Validações já na entrada: DV da chave, chave x conteúdo (UF, CNPJ, modelo, série, número), protocolo de autorização, destinatário desconhecido, fornecedor não homologado. Irregularidade → **quarentena**.
 - Parser seguro: recusa DOCTYPE/ENTITY (XXE, billion laughs), sem rede, com limite de tamanho.
 - Suporte ao CNPJ alfanumérico na chave de acesso.
+
+**Fase 3 — BPO Guard (motor antifraude)**
+- Toda nota importada passa pelo BPO Guard: **risco alto/crítico → quarentena**; o resto → *aguardando restaurante*.
+- Regras: integridade (destinatário, protocolo, ambiente de homologação, emissão futura/antiga, finalidade, nota de entrada, fornecedor não homologado), chave de acesso (inclui ano/mês x emissão), **situação atual na SEFAZ** (cancelada, denegada, inexistente, desconhecimento da operação pelo restaurante), duplicidade (mesmo número com outra chave, mesmo valor no mesmo dia), **divergência de valores** (qtd × unitário, soma dos itens, descontos/frete/seguro/outros, composição do vNF, com tolerância configurável) e **histórico de compras** (preço unitário e quantidade fora da média do restaurante com aquele fornecedor, produto nunca comprado).
+- Tela **Conferência fiscal**: fila de quarentena por gravidade, resolução de cada ocorrência com justificativa obrigatória (auditada), liberação e bloqueio. Ocorrências impeditivas (cancelada, denegada, homologação, chave inconsistente) só permitem bloquear. "SEFAZ não verificada", "fornecedor não homologado" e "destinatário desconhecido" não aceitam justificativa: saem quando a causa é corrigida (consulta oficial, homologação, cadastro), com reanálise automática.
+- Consulta oficial à SEFAZ (NFeConsultaProtocolo4 com certificado A1): **pronta, mas desligada** até instalar o certificado e validar os endereços em homologação — veja `docs/sefaz.md`.
+- Banco versionado com **Alembic**: `init-db` aplica as migrações; um banco das Fases 1-2 é reconhecido e atualizado sem perder dados.
 
 O WhatsApp ainda não está ligado: ele depende da API oficial do WhatsApp Business (Meta), que vai chamar o mesmo endpoint de importação.
 
@@ -60,7 +67,7 @@ uvicorn app.main:create_app --factory --reload
 python samples/gerar_exemplos.py
 python -m app.cli criar-restaurante --cnpj 44555666000199 --razao "RESTAURANTE EXEMPLO LTDA" --fantasia "Cantina Exemplo"
 ```
-Depois importe a pasta `samples/xml` pela tela **Importar XML**. Duas notas entram como pendentes e três vão para quarentena (destinatário desconhecido, sem protocolo e cStat 101).
+Depois importe a pasta `samples/xml` pela tela **Importar XML**. Duas notas seguem para *aguardando restaurante* e cinco vão para quarentena (destinatário desconhecido, sem protocolo, cStat 101, total divergente e XML de homologação). Veja tudo em **Conferência fiscal**.
 
 ## Canais automáticos
 
@@ -68,7 +75,18 @@ Depois importe a pasta `samples/xml` pela tela **Importar XML**. Duas notas entr
 python -m app.cli monitorar-pasta --intervalo 30   # pasta WATCH_DIR
 python -m app.cli buscar-email                     # agende no cron, ex.: a cada 5 min
 python -m app.cli verificar-auditoria              # confere a cadeia de hashes
+python -m app.cli consultar-sefaz                  # BPO Guard: situação na SEFAZ (cron a cada 10-15 min; exige certificado)
+python -m app.cli guard-analisar --abertas         # reanalisa todas as notas em aberto
 ```
+
+## Atualizando uma instalação das Fases 1-2
+
+```bash
+git pull && docker compose up -d --build
+docker compose exec web python -m app.cli init-db                  # aplica as migrações (marca o banco antigo na revisão 0001)
+docker compose exec web python -m app.cli guard-analisar --pendentes   # passa as notas antigas pelo BPO Guard
+```
+Faça backup antes (`scripts/backup.sh`).
 
 ## Testes automatizados
 
@@ -98,14 +116,19 @@ app/
   nfe/chave.py         validação da chave de acesso
   services/importacao.py       pipeline único de importação
   services/pasta_monitorada.py services/email_imap.py
-  services/consultas.py        dashboard e fila (com escopo por perfil)
+  services/consultas.py        dashboard, fila e conferência (com escopo por perfil)
+  guard/motor.py       BPO Guard: motor de regras, classificação, resolução/liberação/bloqueio
+  guard/regras.py      regras antifraude e fiscais
+  guard/catalogo.py    códigos de ocorrência (impeditiva / superável / só o sistema)
+  guard/sefaz.py       consulta oficial NFeConsultaProtocolo4
   routers/web.py routers/api.py
   templates/ static/
+migrations/            migrações Alembic (0001 = esquema das Fases 1-2, 0002 = BPO Guard)
 sql/audit_imutavel.sql triggers de imutabilidade
-docs/                  especificação original e integração Asura
+docs/                  especificação original, integração Asura e SEFAZ
 tests/                 testes automatizados
 ```
 
 ## Próximas fases
 
-3. Motor antifraude BPO Guard (consulta oficial à SEFAZ, canceladas, divergências de valores, histórico) · 4. Confirmação do restaurante e dupla aprovação · 5. Cadastro inteligente de produtos · 6. Integração Asura (ver `docs/integracao-asura.md`) · 7. Testes, segurança e implantação.
+4. Confirmação do restaurante e dupla aprovação · 5. Cadastro inteligente de produtos · 6. Integração Asura (ver `docs/integracao-asura.md`) · 7. Testes, segurança e implantação.

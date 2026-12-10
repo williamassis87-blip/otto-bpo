@@ -65,3 +65,21 @@ label{display:block;font-size:13px;color:var(--suave);margin-bottom:12px}label i
   .menu-btn{display:block}.grade-2{grid-template-columns:1fr}main{padding:16px}.topo{padding:12px 16px}.usuario span{display:none}
   .cards{grid-template-columns:repeat(2,1fr)}.card strong{font-size:22px}
 }
+/* Fase 3 — BPO Guard */
+textarea{font:inherit;padding:9px 12px;border:1px solid var(--borda);border-radius:8px;background:#fff;width:100%;resize:vertical}
+textarea:focus{outline:2px solid #bcd9ee;border-color:var(--azul2)}
+.sub-h{font-weight:400;color:var(--suave);font-size:12px;margin-left:8px}
+.oc-linha{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+.ocorrencias li.oc-resolvida{opacity:.72}
+.oc-resolucao{margin-top:6px;font-size:13px;color:#0f6644;background:#eef9f4;padding:6px 10px;border-radius:8px}
+.oc-form{margin-top:8px}.oc-form summary{cursor:pointer;color:var(--azul2);font-size:13px}
+.oc-form form{display:flex;flex-direction:column;gap:8px;margin-top:8px;max-width:640px}.oc-form .btn{align-self:flex-start}
+.acoes-guard{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;margin-top:16px;padding-top:14px;border-top:1px solid var(--borda)}
+.acoes-guard form{margin:0}.acoes-guard .bloqueio{flex-basis:100%}
+.btn.perigo{background:var(--vermelho);border-color:var(--vermelho);color:#fff}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.grade-conferencia{display:grid;grid-template-columns:minmax(0,3fr) minmax(240px,1fr);gap:20px}
+.lista-curta{list-style:none;margin:0;padding:0;font-size:13px}.lista-curta li{margin-bottom:3px}
+.selo.sefaz-autorizada{background:#e2f5ed;color:#137a52}.selo.sefaz-cancelada,.selo.sefaz-denegada,.selo.sefaz-inexistente{background:#fbe0e2;color:#a3222a}
+.selo.sefaz-nao_verificada,.selo.sefaz-erro{background:#fdf2dc;color:#94650a}
+@media (max-width:900px){.grade-conferencia{grid-template-columns:1fr}}
