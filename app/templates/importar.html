@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block cabecalho %}Importar XML{% endblock %}
+{% block conteudo %}
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+<form class="painel upload" method="post" action="/importar" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label class="zona-upload" id="zona-upload">
+    <input type="file" name="arquivos" id="arquivos" multiple accept=".xml,.zip" required>
+    <span class="icone">⬆️</span>
+    <strong>Selecione ou arraste os XMLs aqui</strong>
+    <small>Um ou vários arquivos .xml, ou um .zip com vários XMLs · até {{ max_arquivos }} por vez</small>
+    <span id="selecionados" class="selecionados"></span>
+  </label>
+  <button class="btn primario">Importar</button>
+  <p class="nota-info">A importação só lê e confere. <strong>Nenhuma nota é lançada no Asura</strong> sem confirmação do restaurante, validação fiscal e aprovação do BPO.</p>
+</form>
+
+<section class="painel">
+  <h2>Outros canais</h2>
+  <ul class="canais">
+    <li><strong>Pasta monitorada</strong> — arquivos colocados na pasta configurada (WATCH_DIR) são importados automaticamente.</li>
+    <li><strong>E-mail</strong> — anexos .xml/.zip recebidos na caixa IMAP configurada.</li>
+    <li><strong>API</strong> — <code>POST /api/v1/importacao</code> (documentação em <a href="/api/docs">/api/docs</a>).</li>
+    <li><strong>WhatsApp</strong> — previsto via API oficial do WhatsApp Business (Meta), usando o mesmo endpoint de importação.</li>
+  </ul>
+</section>
+
+<section class="painel">
+  <h2>Últimos lotes</h2>
+  <table><thead><tr><th>#</th><th>Quando</th><th>Origem</th><th>Por</th><th class="num">Total</th><th class="num">Importados</th><th class="num">Duplicados</th><th class="num">Erros</th></tr></thead><tbody>
+  {% for l in lotes %}
+    <tr><td><a href="/importacoes/{{ l.id }}">{{ l.id }}</a></td><td>{{ l.criado_em|data_hora }}</td><td>{{ l.origem.value }}</td><td>{{ l.usuario.nome if l.usuario else 'automático' }}</td><td class="num">{{ l.total }}</td><td class="num">{{ l.importados }}</td><td class="num">{{ l.duplicados }}</td><td class="num">{{ l.erros }}</td></tr>
+  {% else %}<tr><td colspan="8" class="vazio">Nenhuma importação ainda.</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endblock %}

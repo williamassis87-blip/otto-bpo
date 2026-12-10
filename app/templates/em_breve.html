@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block cabecalho %}Em desenvolvimento{% endblock %}
+{% block conteudo %}
+<section class="painel vazio-grande">
+  <span class="icone">🛠️</span>
+  <h2>{% if fase %}Fase {{ fase }}{% endif %}</h2>
+  <p>{{ descricao }}</p>
+</section>
+{% endblock %}

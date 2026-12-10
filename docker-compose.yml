@@ -1,0 +1,44 @@
+# Sobe banco, aplicação web e os coletores (pasta e e-mail).
+#   cp .env.example .env   (preencha SECRET_KEY e POSTGRES_PASSWORD)
+#   docker compose up -d --build
+#   docker compose exec web python -m app.cli init-db
+#   docker compose exec web python -m app.cli criar-admin --email voce@empresa.com.br --nome "Seu Nome"
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bpo_importador
+      POSTGRES_USER: bpo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bpo"]
+      interval: 5s
+      retries: 10
+
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://bpo:${POSTGRES_PASSWORD}@db:5432/bpo_importador
+      WATCH_DIR: /dados/entrada_xml
+    ports: ["8000:8000"]
+    depends_on: { db: { condition: service_healthy } }
+    volumes: [entrada:/dados/entrada_xml]
+
+  coletor-pasta:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://bpo:${POSTGRES_PASSWORD}@db:5432/bpo_importador
+      WATCH_DIR: /dados/entrada_xml
+    command: ["python", "-m", "app.cli", "monitorar-pasta", "--intervalo", "30"]
+    depends_on: { db: { condition: service_healthy } }
+    volumes: [entrada:/dados/entrada_xml]
+
+volumes:
+  pgdata:
+  entrada:

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block cabecalho %}NF-e {{ nota.numero }} / {{ nota.serie }}{% endblock %}
+{% block conteudo %}
+<section class="painel cabecalho-nota">
+  <div><span class="status st-{{ nota.status.value }}">{{ nota.status_label }}</span>
+    {% if nota.nivel_risco %}<span class="selo {{ nota.nivel_risco.value }}">Risco {{ RISCO_LABEL[nota.nivel_risco] }}</span>{% endif %}
+    <span class="selo">Modelo {{ nota.modelo }}</span></div>
+  <p class="mono chave">{{ nota.chave_acesso|chave }}</p>
+  <p>Emitida em {{ nota.data_emissao|data_hora }} · importada em {{ nota.importado_em|data_hora }} via {{ nota.origem.value }}</p>
+  <a class="btn" href="/notas/{{ nota.id }}/xml">Baixar XML original</a>
+</section>
+
+{% if nota.ocorrencias %}
+<section class="painel">
+  <h2>Ocorrências BPO Guard</h2>
+  <ul class="ocorrencias">
+  {% for o in nota.ocorrencias %}<li><span class="selo {{ o.nivel.value }}">{{ RISCO_LABEL[o.nivel] }}</span> <strong>{{ o.codigo }}</strong> — {{ o.descricao }} <small>{{ o.criado_em|data_hora }}</small></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="grade-2">
+  <div class="painel"><h2>Fornecedor (emitente)</h2>
+    <p><strong>{{ nota.emitente_razao_social }}</strong><br>{{ nota.emitente_cnpj|documento }}<br>
+    {% if nota.fornecedor.homologado %}<span class="selo baixo">homologado</span>{% else %}<span class="selo medio">não homologado</span>{% endif %}</p></div>
+  <div class="painel"><h2>Destinatário</h2>
+    <p><strong>{{ nota.destinatario_razao_social or '—' }}</strong><br>{{ nota.destinatario_cnpj|documento }}<br>
+    {% if nota.restaurante %}<span class="selo baixo">{{ nota.restaurante.nome }}</span>{% else %}<span class="selo critico">restaurante não identificado</span>{% endif %}</p></div>
+</section>
+
+<section class="painel">
+  <h2>Produtos ({{ nota.itens|length }})</h2>
+  <div class="tabela-rolagem">
+  <table><thead><tr><th>#</th><th>Código</th><th>Descrição</th><th>Un.</th><th class="num">Qtd</th><th class="num">Vlr unit.</th><th class="num">Desconto</th><th class="num">Total</th></tr></thead><tbody>
+  {% for i in nota.itens %}
+    <tr><td>{{ i.numero_item }}</td><td class="mono">{{ i.codigo_produto }}</td><td>{{ i.descricao }}<br><small>NCM {{ i.ncm or '—' }} · CFOP {{ i.cfop or '—' }}{% if i.ean %} · EAN {{ i.ean }}{% endif %}</small></td>
+      <td>{{ i.unidade }}</td><td class="num">{{ i.quantidade|numero }}</td><td class="num">{{ i.valor_unitario|numero(4, 2) }}</td><td class="num">{{ i.valor_desconto|moeda }}</td><td class="num">{{ i.valor_total|moeda }}</td></tr>
+  {% endfor %}
+  </tbody></table>
+  </div>
+</section>
+
+<section class="grade-2">
+  <div class="painel"><h2>Totais</h2>
+    <dl class="totais">
+      <dt>Produtos</dt><dd>{{ nota.valor_produtos|moeda }}</dd>
+      <dt>Descontos</dt><dd>− {{ nota.valor_desconto|moeda }}</dd>
+      <dt>Frete</dt><dd>{{ nota.valor_frete|moeda }}</dd>
+      <dt>Seguro</dt><dd>{{ nota.valor_seguro|moeda }}</dd>
+      <dt>Outras despesas</dt><dd>{{ nota.valor_outros|moeda }}</dd>
+      <dt>IPI</dt><dd>{{ nota.valor_ipi|moeda }}</dd>
+      <dt>ICMS ST</dt><dd>{{ nota.valor_icms_st|moeda }}</dd>
+      <dt class="total">Total da nota</dt><dd class="total">{{ nota.valor_total|moeda }}</dd>
+    </dl></div>
+  <div class="painel"><h2>Impostos e protocolo</h2>
+    <dl class="totais">
+      <dt>ICMS</dt><dd>{{ nota.valor_icms|moeda }}</dd>
+      <dt>PIS</dt><dd>{{ nota.valor_pis|moeda }}</dd>
+      <dt>COFINS</dt><dd>{{ nota.valor_cofins|moeda }}</dd>
+      <dt>Tributos aprox.</dt><dd>{{ nota.valor_total_tributos|moeda }}</dd>
+      <dt>Protocolo</dt><dd>{{ nota.protocolo_numero or '—' }} {% if nota.protocolo_cstat %}(cStat {{ nota.protocolo_cstat }}){% endif %}</dd>
+      <dt>Chave (DV)</dt><dd>{{ '✅ válida' if nota.chave_dv_valido else '❌ inválida' }}</dd>
+      <dt>Chave x conteúdo</dt><dd>{{ '✅ consistente' if nota.chave_consistente else '❌ divergente' }}</dd>
+    </dl>
+    <p class="nota-info">Protocolo dentro do XML não prova a situação atual. A consulta oficial à SEFAZ entra na Fase 3.</p></div>
+</section>
+{% endblock %}

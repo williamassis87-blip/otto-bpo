@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block cabecalho %}Resultado da importação{% endblock %}
+{% block conteudo %}
+<section class="cards">
+  <div class="card ok"><span>Importados</span><strong>{{ r.importados }}</strong></div>
+  <div class="card alerta-card"><span>Duplicados</span><strong>{{ r.duplicados }}</strong></div>
+  <div class="card perigo"><span>Erros</span><strong>{{ r.erros }}</strong></div>
+</section>
+<section class="painel">
+  <table><thead><tr><th>Arquivo</th><th>Resultado</th><th>Mensagem</th><th></th></tr></thead><tbody>
+  {% for a in r.arquivos %}
+    <tr><td class="quebra">{{ a.nome }}</td><td><span class="selo res-{{ a.resultado.value }}">{{ a.resultado.value }}</span></td><td>{{ a.mensagem }}</td><td>{% if a.nota_id %}<a href="/notas/{{ a.nota_id }}">ver nota</a>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody></table>
+  <p><a class="btn" href="/importar">Nova importação</a> <a class="btn" href="/notas">Ir para a fila</a></p>
+</section>
+{% endblock %}

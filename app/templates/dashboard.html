@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block cabecalho %}Dashboard{% endblock %}
+{% block conteudo %}
+<section class="cards">
+  <a class="card" href="/importar"><span>XML recebidos</span><strong>{{ d.xml_recebidos }}</strong><small>{{ d.xml_importados }} importados · {{ d.xml_duplicados }} duplicados · {{ d.xml_erros }} erros</small></a>
+  <a class="card" href="/notas?status=recebida"><span>Notas pendentes</span><strong>{{ d.pendentes }}</strong><small>aguardando BPO Guard</small></a>
+  <a class="card" href="/notas?status=aguardando_restaurante"><span>Aguardando restaurante</span><strong>{{ d.aguardando_restaurante }}</strong><small>etapa 1</small></a>
+  <a class="card" href="/notas?status=aguardando_bpo"><span>Aguardando BPO</span><strong>{{ d.aguardando_bpo }}</strong><small>etapa 2</small></a>
+  <a class="card ok" href="/notas?status=aprovada"><span>Aprovadas</span><strong>{{ d.aprovadas }}</strong><small>prontas para o Asura</small></a>
+  <a class="card alerta-card" href="/notas?status=bloqueada"><span>Bloqueadas</span><strong>{{ d.bloqueadas }}</strong><small>sem confirmação</small></a>
+  <a class="card perigo" href="/notas?status=quarentena"><span>Em quarentena</span><strong>{{ d.quarentena }}</strong><small>irregularidades</small></a>
+  <a class="card destaque" href="/notas"><span>Valor processado</span><strong class="valor">{{ d.valor_total|moeda }}</strong><small>{{ d.total_notas }} notas</small></a>
+</section>
+
+<section class="grade-2">
+  <div class="painel">
+    <h2>Por restaurante</h2>
+    <table><thead><tr><th>Restaurante</th><th class="num">Notas</th><th class="num">Valor</th></tr></thead><tbody>
+    {% for rid, razao, fantasia, qtd, valor in d.por_restaurante %}
+      <tr><td><a href="/notas?restaurante_id={{ rid }}">{{ fantasia or razao }}</a></td><td class="num">{{ qtd }}</td><td class="num">{{ valor|moeda }}</td></tr>
+    {% else %}<tr><td colspan="3" class="vazio">Sem notas ainda.</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+  <div class="painel">
+    <h2>Por fornecedor</h2>
+    <table><thead><tr><th>Fornecedor</th><th class="num">Notas</th><th class="num">Valor</th></tr></thead><tbody>
+    {% for fid, razao, homologado, qtd, valor in d.por_fornecedor %}
+      <tr><td><a href="/notas?fornecedor_id={{ fid }}">{{ razao }}</a>{% if not homologado %} <span class="selo medio">não homologado</span>{% endif %}</td><td class="num">{{ qtd }}</td><td class="num">{{ valor|moeda }}</td></tr>
+    {% else %}<tr><td colspan="3" class="vazio">Sem notas ainda.</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+</section>
+
+<section class="painel">
+  <h2>Histórico de divergências</h2>
+  <table><thead><tr><th>Quando</th><th>Nota</th><th>Ocorrência</th><th>Risco</th></tr></thead><tbody>
+  {% for o in d.ocorrencias %}
+    <tr><td>{{ o.criado_em|data_hora }}</td><td><a href="/notas/{{ o.nota_id }}">{{ o.nota.numero }} · {{ o.nota.emitente_razao_social }}</a></td><td>{{ o.descricao }}</td><td><span class="selo {{ o.nivel.value }}">{{ RISCO_LABEL[o.nivel] }}</span></td></tr>
+  {% else %}<tr><td colspan="4" class="vazio">Nenhuma divergência registrada.</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endblock %}

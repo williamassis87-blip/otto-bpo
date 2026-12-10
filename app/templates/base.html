@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}{{ app_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+{% if usuario %}
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="marca">
+      <div class="logo">BPO</div>
+      <div><strong>IMPORTADOR</strong><span>INTELIGENTE</span></div>
+    </div>
+    <nav>
+      {% for chave, rotulo, url, perfis, fase in menu %}
+      <a href="{{ url }}" class="{{ 'ativo' if ativo == chave }}">
+        <span class="num">{{ loop.index }}</span>{{ rotulo }}
+        {% if fase %}<em class="tag-fase">F{{ fase }}</em>{% endif %}
+      </a>
+      {% endfor %}
+    </nav>
+    <div class="guard">🛡️ BPO Guard ativo<br><small>Nenhuma nota é lançada sem dupla aprovação</small></div>
+  </aside>
+  <div class="conteudo">
+    <header class="topo">
+      <button class="menu-btn" id="menu-btn" aria-label="Abrir menu">☰</button>
+      <h1>{% block cabecalho %}{% endblock %}</h1>
+      <div class="usuario">
+        <span>{{ usuario.nome }} · <small>{{ PERFIL_LABEL[usuario.perfil] }}</small></span>
+        <form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn-link">Sair</button></form>
+      </div>
+    </header>
+    <main>{% block conteudo %}{% endblock %}</main>
+  </div>
+</div>
+{% else %}
+{% block publico %}{% endblock %}
+{% endif %}
+</body>
+</html>

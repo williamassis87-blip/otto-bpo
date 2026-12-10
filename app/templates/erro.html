@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block cabecalho %}Atenção{% endblock %}
+{% block conteudo %}<section class="painel vazio-grande"><span class="icone">⚠️</span><p>{{ mensagem }}</p><a class="btn" href="/">Voltar ao início</a></section>{% endblock %}
+{% block publico %}<div class="login-fundo"><div class="login-card"><p>{{ mensagem }}</p><a class="btn" href="/">Voltar</a></div></div>{% endblock %}

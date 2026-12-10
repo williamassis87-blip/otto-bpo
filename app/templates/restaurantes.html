@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block cabecalho %}Restaurantes{% endblock %}
+{% block conteudo %}
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+{% if usuario.perfil == Perfil.ADMIN %}
+<form class="painel form-linha" method="post" action="/restaurantes">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input name="cnpj" placeholder="CNPJ" required>
+  <input name="razao_social" placeholder="Razão social" required>
+  <input name="nome_fantasia" placeholder="Nome fantasia">
+  <button class="btn primario">Cadastrar</button>
+</form>
+{% endif %}
+<section class="painel">
+  <p class="nota-info">O restaurante é identificado automaticamente pelo CNPJ do destinatário da nota.</p>
+  <table><thead><tr><th>Restaurante</th><th>CNPJ</th><th class="num">Notas</th><th class="num">Valor</th></tr></thead><tbody>
+  {% for r, qtd, valor in linhas %}
+    <tr><td><a href="/notas?restaurante_id={{ r.id }}">{{ r.nome }}</a><br><small>{{ r.razao_social }}</small></td><td>{{ r.cnpj|documento }}</td><td class="num">{{ qtd }}</td><td class="num">{{ valor|moeda }}</td></tr>
+  {% else %}<tr><td colspan="4" class="vazio">Nenhum restaurante cadastrado.</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endblock %}

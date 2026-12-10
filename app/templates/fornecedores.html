@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block cabecalho %}Fornecedores{% endblock %}
+{% block conteudo %}
+<section class="painel">
+  <p class="nota-info">Fornecedores são criados automaticamente na importação como <strong>não homologados</strong>. O BPO confere e homologa.</p>
+  <div class="tabela-rolagem">
+  <table><thead><tr><th>Fornecedor</th><th>CNPJ</th><th class="num">Notas</th><th class="num">Valor</th><th>Situação</th><th></th></tr></thead><tbody>
+  {% for f, qtd, valor in linhas %}
+    <tr><td><a href="/notas?fornecedor_id={{ f.id }}">{{ f.razao_social }}</a></td><td>{{ f.cnpj|documento }}</td><td class="num">{{ qtd }}</td><td class="num">{{ valor|moeda }}</td>
+      <td>{% if f.homologado %}<span class="selo baixo">homologado</span>{% else %}<span class="selo medio">não homologado</span>{% endif %}</td>
+      <td>{% if not f.homologado and usuario.perfil in [Perfil.ADMIN, Perfil.BPO] %}<form method="post" action="/fornecedores/{{ f.id }}/homologar"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn pequeno">Homologar</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="vazio">Nenhum fornecedor ainda.</td></tr>{% endfor %}
+  </tbody></table>
+  </div>
+</section>
+{% endblock %}

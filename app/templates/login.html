@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block publico %}
+<div class="login-fundo">
+  <form class="login-card" method="post" action="/login">
+    <div class="marca grande"><div class="logo">BPO</div><div><strong>IMPORTADOR</strong><span>INTELIGENTE</span></div></div>
+    <p class="sub">Leitura, conferência e aprovação de NF-e</p>
+    {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>E-mail<input type="email" name="email" value="{{ email or '' }}" required autofocus autocomplete="username"></label>
+    <label>Senha<input type="password" name="senha" required autocomplete="current-password"></label>
+    <button class="btn primario largo">Entrar</button>
+    <p class="rodape-login">🛡️ Protegido por BPO Guard · acesso registrado em auditoria</p>
+  </form>
+</div>
+{% endblock %}

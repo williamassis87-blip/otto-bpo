@@ -1,0 +1,213 @@
+PROJETO: BPO IMPORTADOR INTELIGENTE + BPO GUARD
+
+Desenvolva uma aplicação web completa para automatizar a leitura, conferência e aprovação de notas fiscais eletrônicas (NF-e) XML dos restaurantes atendidos pelo BPO.
+
+1. OBJETIVO
+
+Criar um sistema que receba XMLs de notas fiscais por upload, pastas compartilhadas, e-mail e WhatsApp, faça a leitura automática, identifique possíveis irregularidades e encaminhe os documentos para aprovação humana antes de qualquer lançamento no sistema Asura.
+
+O sistema NÃO deve lançar notas automaticamente.
+
+2. TECNOLOGIA
+
+- Python no backend.
+- Interface web moderna e responsiva.
+- Banco de dados PostgreSQL.
+- Leitura de XML utilizando lxml ou biblioteca segura equivalente.
+- API REST para futuras integrações.
+- Arquitetura modular e preparada para crescimento.
+
+3. MÓDULO DE IMPORTAÇÃO
+
+Permitir:
+
+- Upload individual de XML.
+- Upload de vários XMLs simultaneamente.
+- Importação por pasta monitorada.
+- Recebimento por e-mail.
+- Recebimento de arquivos via integração WhatsApp.
+- Identificação automática do restaurante pelo CNPJ destinatário.
+- Identificação de notas repetidas pela chave de acesso e hash do arquivo.
+
+4. LEITURA AUTOMÁTICA
+
+Extrair do XML:
+
+- CNPJ e razão social do fornecedor.
+- CNPJ e razão social do destinatário.
+- Número e série da nota.
+- Chave de acesso.
+- Data de emissão.
+- Produtos.
+- Código dos produtos.
+- Quantidade.
+- Unidade de medida.
+- Valor unitário.
+- Valor total por produto.
+- Descontos.
+- Frete.
+- Impostos.
+- Valor total da nota.
+
+Armazenar o XML original integralmente.
+
+5. MÓDULO ANTIFRAUDE — BPO GUARD
+
+Implementar regras de segurança:
+
+1. Verificar integridade e estrutura do XML.
+2. Verificar chave de acesso.
+3. Consultar situação fiscal atual por integração oficial autorizada.
+4. Identificar notas canceladas.
+5. Identificar notas duplicadas.
+6. Conferir CNPJ do destinatário.
+7. Identificar fornecedores desconhecidos.
+8. Identificar divergências de valores.
+9. Identificar produtos e quantidades fora do histórico.
+10. Registrar todas as ocorrências.
+
+Criar classificação:
+
+- Baixo risco.
+- Médio risco.
+- Alto risco.
+- Risco crítico.
+
+Notas com irregularidades devem ser encaminhadas para quarentena.
+
+IMPORTANTE: XML autorizado não significa que a compra realmente aconteceu. A confirmação comercial e do recebimento deve ser obrigatória.
+
+6. CONFIRMAÇÃO DO RESTAURANTE
+
+Criar uma tela ou link seguro para o responsável do restaurante receber a nota e responder:
+
+- Reconheço esta compra?
+- Recebi a mercadoria?
+- Os produtos estão corretos?
+- As quantidades estão corretas?
+- Existem divergências?
+
+Registrar:
+
+- Usuário responsável.
+- Data e horário.
+- Respostas.
+- Observações.
+- Evidências anexadas, quando disponíveis.
+
+A ausência de confirmação deve bloquear a nota.
+
+7. DUPLA APROVAÇÃO
+
+A aprovação deve ocorrer em duas etapas independentes:
+
+ETAPA 1 — RESTAURANTE:
+Confirma a realização da compra e o recebimento físico da mercadoria.
+
+ETAPA 2 — BPO:
+Confere a documentação fiscal, os produtos, os valores e as validações realizadas.
+
+O sistema deve impedir que a mesma pessoa aprove as duas etapas.
+
+8. DASHBOARD
+
+Criar painel com:
+
+- XML recebidos.
+- Notas pendentes.
+- Notas aguardando restaurante.
+- Notas aguardando BPO.
+- Notas aprovadas.
+- Notas bloqueadas.
+- Notas em quarentena.
+- Valor total das notas processadas.
+- Indicadores por restaurante.
+- Indicadores por fornecedor.
+- Histórico de divergências.
+
+Todos os indicadores devem permitir detalhamento.
+
+9. CADASTRO INTELIGENTE DE PRODUTOS
+
+Criar relacionamento entre descrição do produto no XML e produto cadastrado no Asura.
+
+Exemplo:
+XML: Coca-Cola PET 2L.
+Asura: Refrigerante Coca-Cola 2 Litros.
+
+O sistema deve sugerir correspondências, mas exigir confirmação para novos relacionamentos.
+
+Nunca criar produtos duplicados automaticamente.
+
+Considerar conversão de unidades: caixa, unidade, pacote, quilo e litro.
+
+10. INTEGRAÇÃO ASURA
+
+Preparar módulo de integração via API.
+
+Antes de desenvolver o lançamento:
+
+- Verificar documentação oficial.
+- Implementar autenticação.
+- Consultar cadastros de fornecedores e produtos.
+- Preparar envio da nota aprovada.
+- Implementar prevenção de duplicidade.
+- Registrar protocolo e retorno do Asura.
+
+Não simular uma API inexistente. Se não houver API disponível, apresentar alternativas técnicas para integração homologada.
+
+11. SEGURANÇA
+
+- Login individual.
+- Perfis de acesso.
+- Controle de permissões.
+- Registro de todas as ações.
+- Histórico de alterações.
+- Armazenamento seguro dos XMLs.
+- Proteção dos dados dos restaurantes.
+- Backups.
+- Logs de auditoria que não possam ser alterados por usuários comuns.
+
+12. INTERFACE
+
+Criar identidade visual profissional, moderna e limpa.
+
+Nome: BPO IMPORTADOR INTELIGENTE.
+
+Menu lateral:
+
+1. Dashboard.
+2. Importar XML.
+3. Fila de notas.
+4. Conferência fiscal.
+5. Aprovações.
+6. Fornecedores.
+7. Produtos.
+8. Restaurantes.
+9. Relatórios.
+10. Auditoria.
+11. Configurações.
+
+13. ORDEM DE DESENVOLVIMENTO
+
+Desenvolver por etapas:
+
+FASE 1: Estrutura do projeto, banco de dados, login e dashboard.
+
+FASE 2: Leitura de XML e importação em lote.
+
+FASE 3: Motor antifraude e validações fiscais.
+
+FASE 4: Confirmação do restaurante e dupla aprovação.
+
+FASE 5: Cadastro inteligente de produtos.
+
+FASE 6: Integração com Asura.
+
+FASE 7: Testes, segurança e implantação.
+
+Comece construindo a FASE 1 e FASE 2 com funcionalidades reais, não apenas telas ilustrativas.
+
+Entregue código organizado, documentação de instalação, banco de dados estruturado e testes automatizados.
+
+REGRA INEGOCIÁVEL: nenhuma nota fiscal poderá ser lançada no Asura sem confirmação do restaurante, validação fiscal e aprovação independente do BPO.

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block cabecalho %}Fila de notas{% endblock %}
+{% block conteudo %}
+<form class="filtros" method="get" action="/notas">
+  <input type="search" name="q" value="{{ q }}" placeholder="Fornecedor, número, CNPJ ou chave">
+  <select name="status">
+    <option value="">Todos os status</option>
+    {% for s in StatusNota %}<option value="{{ s.value }}" {{ 'selected' if status == s.value }}>{{ STATUS_LABEL[s] }}</option>{% endfor %}
+  </select>
+  {% if restaurante_id %}<input type="hidden" name="restaurante_id" value="{{ restaurante_id }}">{% endif %}
+  {% if fornecedor_id %}<input type="hidden" name="fornecedor_id" value="{{ fornecedor_id }}">{% endif %}
+  <button class="btn">Filtrar</button>
+  {% if filtro_nome %}<span class="chip">{{ filtro_nome }} <a href="/notas{{ '?status=' ~ status if status }}">×</a></span>{% endif %}
+</form>
+<section class="painel">
+  <p class="contagem">{{ total }} nota(s)</p>
+  <div class="tabela-rolagem">
+  <table><thead><tr><th>Nº / Série</th><th>Emissão</th><th>Fornecedor</th><th>Restaurante</th><th class="num">Valor</th><th>Risco</th><th>Status</th></tr></thead><tbody>
+  {% for n in notas %}
+    <tr class="clicavel"><td><a href="/notas/{{ n.id }}">{{ n.numero }} / {{ n.serie }}</a><br><small class="mono">{{ n.chave_acesso[:12] }}…</small></td>
+      <td>{{ n.data_emissao|data_hora(true) }}</td>
+      <td>{{ n.emitente_razao_social }}<br><small>{{ n.emitente_cnpj|documento }}</small></td>
+      <td>{{ n.restaurante.nome if n.restaurante else '⚠️ não identificado' }}</td>
+      <td class="num">{{ n.valor_total|moeda }}</td>
+      <td>{% if n.nivel_risco %}<span class="selo {{ n.nivel_risco.value }}">{{ RISCO_LABEL[n.nivel_risco] }}</span>{% endif %}</td>
+      <td><span class="status st-{{ n.status.value }}">{{ n.status_label }}</span></td></tr>
+  {% else %}<tr><td colspan="7" class="vazio">Nenhuma nota encontrada.</td></tr>{% endfor %}
+  </tbody></table>
+  </div>
+  {% if paginas > 1 %}
+  <nav class="paginacao">
+    {% for p in range(1, paginas + 1) %}<a class="{{ 'ativo' if p == pagina }}" href="?pagina={{ p }}&status={{ status }}&q={{ q }}{{ '&restaurante_id=' ~ restaurante_id if restaurante_id }}{{ '&fornecedor_id=' ~ fornecedor_id if fornecedor_id }}">{{ p }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}
