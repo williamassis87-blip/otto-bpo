@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% import "_relatorios.html" as r with context %}
+{% block cabecalho %}{{ conj.titulo }}{% endblock %}
+{% block subtitulo %}{{ conj.descricao or 'Documentos que compõem o número do relatório, com os mesmos filtros.' }}{% endblock %}
+{% block acoes %}
+  {% set qs = filtro.qs(ind=ind) %}
+  <a class="btn fantasma" href="/relatorios?{{ filtro.qs(secao=secao) }}">{{ icone('chevron-right', 'p voltar') }}Voltar ao relatório</a>
+  <div class="grupo-exportar" role="group" aria-label="Exportar esta lista">
+    <a class="btn" data-nativo href="/relatorios/exportar?formato=xlsx&amp;{{ qs }}">{{ icone('file-spreadsheet') }}Excel</a>
+    <a class="btn" data-nativo href="/relatorios/exportar?formato=csv&amp;{{ qs }}">{{ icone('download') }}CSV</a>
+    <a class="btn primario" data-nativo href="/relatorios/exportar?formato=pdf&amp;{{ qs }}">{{ icone('file-text') }}PDF</a>
+  </div>
+{% endblock %}
+{% block conteudo %}
+{{ r.barra_filtros(filtro, periodos, restaurantes, operadores, secao=secao, ind=ind, nomes=nomes) }}
+
+<section class="painel compacto">
+  <h2>{{ total }} documento(s){% if conj.extras %} · {{ conj.extras|length }} arquivo(s) recusado(s){% endif %}<small>{{ secoes[secao][0] }}</small></h2>
+  {% if docs %}
+  <div class="tabela-rolagem"><table>
+    <thead><tr><th>Documento</th><th>Restaurante</th><th>Fornecedor</th><th class="num">Valor</th><th>Recebido em</th><th>Situação</th>{% if mostra_idade %}<th class="num">Na etapa há</th>{% endif %}<th></th></tr></thead>
+    <tbody>
+    {% for x in docs %}
+      <tr><td><a href="{{ x.url }}"><strong>{{ x.rotulo }}</strong></a><br><small>{{ x.tipo_label }} · {{ x.origem_label }}</small></td>
+        <td>{{ x.restaurante }}</td>
+        <td>{{ x.fornecedor }}{% if x.fornecedor_doc %}<br><small>{{ x.fornecedor_doc|documento }}</small>{% endif %}</td>
+        <td class="num">{{ x.valor|moeda if x.valor is not none else '—' }}</td>
+        <td class="nowrap">{{ x.recebido_em|data_hora }}</td>
+        <td><span class="status">{{ x.status_label }}</span>{% if x.lancado %} <span class="selo baixo">lançado</span>{% endif %}
+          {% if x.motivos and x.aberto %}<br><small>{% for _, m in x.motivos %}{{ m }}{{ ' · ' if not loop.last }}{% endfor %}</small>{% endif %}</td>
+        {% if mostra_idade %}<td class="num">{{ r.horas(x.idade_h) }}</td>{% endif %}
+        <td class="acoes-linha"><a class="btn-link" href="{{ x.url }}">{{ icone('eye', 'p') }}Abrir</a> <a class="btn-link" href="{{ x.historico_url }}?{{ filtro.qs() }}">{{ icone('history', 'p') }}Histórico</a></td></tr>
+    {% endfor %}
+    </tbody></table></div>
+    {% if paginas > 1 %}
+    <nav class="paginacao rodape-painel" aria-label="Páginas">
+      {% for p in range(1, paginas + 1) %}<a class="{{ 'ativo' if p == pagina }}" href="/relatorios/detalhe?{{ filtro.qs(ind=ind, pagina=p) }}">{{ p }}</a>{% endfor %}
+    </nav>
+    {% endif %}
+  {% elif not conj.extras %}
+  <div class="estado-vazio"><span class="icone-vazio">{{ icone('inbox', 'g') }}</span><h3>Nenhum documento</h3><p>Nada compõe este número com os filtros selecionados.</p></div>
+  {% endif %}
+</section>
+
+{% if conj.extras %}
+<section class="painel compacto">
+  <h2>Arquivos recusados na importação<small>não viraram documento</small></h2>
+  <div class="tabela-rolagem"><table>
+    <thead><tr><th>Arquivo</th><th>Tipo</th><th>Recebido em</th><th>Canal</th><th>Motivo</th><th></th></tr></thead>
+    <tbody>
+    {% for e in conj.extras %}
+      <tr><td>{{ e.nome }}</td><td>{{ e.tipo }}</td><td class="nowrap">{{ e.quando|data_hora }}</td><td>{{ e.origem or '—' }}</td><td>{{ e.mensagem or '' }}</td>
+        <td>{% if e.nota_id %}<a class="btn-link" href="/notas/{{ e.nota_id }}">{{ icone('eye', 'p') }}Nota original</a>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,64 @@
+{% set c = d.c %}
+{% set det = '/relatorios/detalhe?' %}
+<section class="cards kpis tres">
+  {{ r.card('Recebidos', c.recebidos, 'entraram no período · duplicados não contam', det ~ filtro.qs(ind='producao.recebidos')) }}
+  {{ r.card('Processados', c.processados, 'leitura e análise do agente concluídas', det ~ filtro.qs(ind='producao.processados')) }}
+  {{ r.card('Aprovados', c.aprovados, 'aprovação do BPO (etapa 2)', det ~ filtro.qs(ind='producao.aprovados'), 'ok') }}
+  {{ r.card('Lançados no Asura', c.lancados, 'entrada confirmada pelo Asura', det ~ filtro.qs(ind='producao.lancados'), 'ok') }}
+  {{ r.card('Rejeitados', c.rejeitados, 'NF-e bloqueadas e notinhas recusadas', det ~ filtro.qs(ind='producao.rejeitados'), 'perigo') }}
+  {{ r.card('Pendentes', c.pendentes, 'ainda não lançados nem rejeitados', det ~ filtro.qs(ind='producao.pendentes'), 'alerta-card') }}
+</section>
+
+<section class="grade-2 grade-rel">
+  <div class="painel">
+    <h2>Evolução diária<small>documentos recebidos por dia · clique numa coluna</small></h2>
+    {{ r.grafico(d.grafico, 'Documentos recebidos por dia no período') }}
+  </div>
+  <div class="painel">
+    <h2>Resumo do período</h2>
+    <table class="tabela-resumo"><tbody>
+      <tr><td>Valor dos documentos recebidos</td><td class="num"><a href="{{ det ~ filtro.qs(ind='producao.recebidos') }}">{{ c.valor|moeda }}</a></td></tr>
+      {% for k, rot, q in d.por_tipo %}<tr><td>{{ rot }}</td><td class="num"><a href="{{ det ~ filtro.qs(ind='producao.tipo:' ~ k) }}">{{ q }}</a></td></tr>{% endfor %}
+      <tr><td>Taxa de lançamento <small>(lançados ÷ recebidos)</small></td><td class="num">{{ r.pct((100 * c.lancados / c.recebidos) if c.recebidos else none) }}</td></tr>
+      <tr><td>Taxa de rejeição <small>(rejeitados ÷ recebidos)</small></td><td class="num">{{ r.pct((100 * c.rejeitados / c.recebidos) if c.recebidos else none) }}</td></tr>
+      <tr><td>Duplicados não contados como entrada</td><td class="num"><a href="{{ det ~ filtro.qs(ind='divergencias.duplicados') }}">{{ d.duplicados_excluidos }}</a></td></tr>
+    </tbody></table>
+  </div>
+</section>
+
+<section class="painel compacto">
+  <h2>Evolução mensal<small>12 meses até {{ filtro.ate.strftime('%d/%m/%Y') }} · mesmos filtros de restaurante e operador</small></h2>
+  <div class="tabela-rolagem"><table>
+    <thead><tr><th>Mês</th><th class="num">Recebidos</th><th class="num">Processados</th><th class="num">Aprovados</th><th class="num">Lançados</th><th class="num">Rejeitados</th><th class="num">Pendentes</th><th class="num">Valor</th></tr></thead>
+    <tbody>
+    {% for m in d.meses|reverse %}
+      <tr><td><a href="/relatorios?{{ m.qs }}&amp;secao=producao">{{ m.rotulo }}</a></td>
+        {% for k in ['recebidos', 'processados', 'aprovados', 'lancados', 'rejeitados', 'pendentes'] %}
+        <td class="num">{% if m[k] %}<a href="{{ det ~ m.qs }}&amp;ind=producao.{{ k }}">{{ m[k] }}</a>{% else %}<span class="zero">0</span>{% endif %}</td>
+        {% endfor %}
+        <td class="num">{{ m.valor|moeda }}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+</section>
+
+<section class="painel compacto">
+  <h2>Detalhamento por restaurante</h2>
+  {% if d.restaurantes %}
+  <div class="tabela-rolagem"><table>
+    <thead><tr><th>Restaurante</th><th class="num">Recebidos</th><th class="num">Processados</th><th class="num">Aprovados</th><th class="num">Lançados</th><th class="num">Rejeitados</th><th class="num">Pendentes</th><th class="num">Valor</th></tr></thead>
+    <tbody>
+    {% for x in d.restaurantes %}
+      <tr><td><a href="{{ det ~ filtro.qs(ind='producao.rest:' ~ x.rid) }}">{{ x.nome }}</a></td>
+        <td class="num">{{ x.recebidos }}</td><td class="num">{{ x.processados }}</td><td class="num">{{ x.aprovados }}</td>
+        <td class="num">{{ x.lancados }}</td><td class="num">{{ x.rejeitados }}</td><td class="num">{{ x.pendentes }}</td><td class="num">{{ x.valor|moeda }}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<div class="estado-vazio"><span class="icone-vazio">{{ icone('inbox', 'g') }}</span><h3>Nenhum documento no período</h3><p>Nada foi recebido com os filtros selecionados.</p></div>{% endif %}
+</section>
+
+<details class="painel definicoes"><summary>Como calculamos</summary><ul>
+  <li><b>Recebidos</b>: documentos que entraram no período (NF-e pela data de importação; notinha pela data de envio). XML repetido é recusado na importação e notinha de compra que já tinha entrado é contada só em Divergências.</li>
+  <li><b>Processados</b>: o agente concluiu leitura e análise (BPO Guard na NF-e; OCR e conferência automática na notinha).</li>
+  <li><b>Aprovados</b>: passaram pela aprovação do BPO (etapa 2). <b>Lançados</b>: somente com confirmação do Asura registrada no lançamento — status sozinho não conta.</li>
+  <li><b>Pendentes</b>: recebidos no período e ainda não lançados nem rejeitados. Todos os números contam os documentos recebidos no período, na situação em que estão agora.</li>
+</ul></details>

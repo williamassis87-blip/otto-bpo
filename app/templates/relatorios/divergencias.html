@@ -1,0 +1,39 @@
+{% set c = d.c %}
+{% set det = '/relatorios/detalhe?' %}
+<section class="cards kpis tres">
+  {{ r.card('Duplicados', c.duplicados, c.duplicados_xml ~ ' XML repetido(s) · ' ~ c.duplicados_notinha ~ ' notinha(s)', det ~ filtro.qs(ind='divergencias.duplicados'), 'alerta-card' if c.duplicados else '') }}
+  {{ r.card('Possíveis duplicidades', c.possivel_duplicidade, 'mesmo fornecedor, valor e data', det ~ filtro.qs(ind='divergencias.possivel_duplicidade'), 'alerta-card' if c.possivel_duplicidade else '') }}
+  {{ r.card('Divergência de valores', c.divergencia_valor, 'totais ou itens que não fecham', det ~ filtro.qs(ind='divergencias.divergencia_valor'), 'perigo' if c.divergencia_valor else '') }}
+  {{ r.card('Problemas de leitura', c.erro_leitura, c.ilegiveis_xml ~ ' XML ilegível(is) · demais: OCR', det ~ filtro.qs(ind='divergencias.erro_leitura'), 'perigo' if c.erro_leitura else '') }}
+  {{ r.card('Rejeitados', c.rejeitados, 'bloqueados ou recusados', det ~ filtro.qs(ind='divergencias.rejeitados'), 'perigo' if c.rejeitados else '') }}
+  {{ r.card('Suspeitos ou bloqueados', c.suspeitos, 'risco alto/crítico ou impedimento antifraude', det ~ filtro.qs(ind='divergencias.suspeitos'), 'perigo' if c.suspeitos else '') }}
+</section>
+
+<section class="painel">
+  <h2>Ocorrências por tipo<small>BPO Guard (NF-e) e validações das notinhas · documentos recebidos no período</small></h2>
+  {{ r.ranking(d.ocorrencias, 'Nenhuma ocorrência no período.') }}
+</section>
+
+<section class="painel compacto">
+  <h2>Histórico de alterações e aprovações<small>{{ d.historico|length }} de {{ d.total_historico }} registro(s) · exportação traz todos</small></h2>
+  {% if d.historico %}
+  <div class="tabela-rolagem"><table>
+    <thead><tr><th>Quando</th><th>Ação</th><th>Responsável</th><th>Documento</th><th></th></tr></thead>
+    <tbody>
+    {% for h in d.historico %}
+      <tr><td class="nowrap">{{ h.quando|data_hora }}</td><td>{{ h.acao_label }}</td>
+        <td>{{ h.usuario }}{% if h.email %}<br><small>{{ h.email }}</small>{% endif %}</td>
+        <td><a href="{{ h.url }}">{{ 'NF-e' if h.chave.startswith('nfe') else 'Notinha' }} #{{ h.chave.split(':')[1] }}</a></td>
+        <td><a class="btn-link" href="/relatorios/historico/{{ h.chave.split(':')[0] }}/{{ h.chave.split(':')[1] }}?{{ filtro.qs() }}">{{ icone('history', 'p') }}Histórico</a></td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<div class="estado-vazio"><span class="icone-vazio">{{ icone('scroll-text', 'g') }}</span><h3>Sem registros no período</h3><p>Toda ação sobre um documento fica na trilha de auditoria.</p></div>{% endif %}
+</section>
+
+<details class="painel definicoes"><summary>Como calculamos</summary><ul>
+  <li><b>Duplicados</b>: arquivo XML idêntico ou com chave já importada (recusado na importação, não vira entrada) e notinha com a mesma chave de outra ou de compra que já entrou pelo XML.</li>
+  <li><b>Divergência de valores</b>: NF-e com ocorrência de item, soma, composição ou total divergente ou preço fora do histórico; notinha cuja soma dos itens não fecha com os totais impressos.</li>
+  <li><b>Problemas de leitura</b>: XML ilegível/inválido recebido no período (sem restaurante conhecido: não aparece com filtro de restaurante) e notinhas que tiveram falha de leitura.</li>
+  <li><b>Suspeitos</b>: NF-e que caiu em quarentena ou tem risco alto/crítico; notinha com impedimento na validação fiscal/antifraude. Inclui os bloqueados/recusados.</li>
+  <li><b>Histórico</b>: trilha de auditoria imutável, com o responsável por cada ação (ou "Agente" quando automática).</li>
+</ul></details>

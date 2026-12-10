@@ -1,0 +1,62 @@
+{% set c = d.c %}
+{% set det = '/relatorios/detalhe?' %}
+<section class="cards kpis tres">
+  {{ r.card('Importados automaticamente', c.automaticos, r.pct(c.pct_automaticos) ~ ' · pasta, e-mail, WhatsApp ou API', det ~ filtro.qs(ind='eficiencia.automaticos')) }}
+  {{ r.card('Exigiram intervenção manual', c.com_intervencao, r.pct(c.pct_com_intervencao) ~ ' dos documentos', det ~ filtro.qs(ind='eficiencia.com_intervencao'), 'alerta-card' if c.com_intervencao else 'ok') }}
+  {{ r.card('Sem intervenção humana', r.pct(c.pct_sem_intervencao), c.sem_intervencao ~ ' de ' ~ c.processados ~ ' processado(s)', det ~ filtro.qs(ind='eficiencia.sem_intervencao'), 'ok') }}
+  {{ r.card('Itens reconhecidos automaticamente', r.pct(c.pct_itens_automaticos), c.itens_vinculo_automatico ~ ' de ' ~ c.itens ~ ' item(ns) de notinha') }}
+  {{ r.card('Correções manuais', r.pct(c.pct_correcoes), c.itens_corrigidos ~ ' de ' ~ c.itens_lidos ~ ' lido(s) pelo OCR · ' ~ c.itens_digitados ~ ' digitado(s)', det ~ filtro.qs(ind='eficiencia.itens_corrigidos')) }}
+  {{ r.card('Tempo médio de processamento', (c.tempo_medio_ms|numero(0) ~ ' ms') if c.tempo_medio_ms is not none else '—', 'trabalho do agente por documento', det ~ filtro.qs(ind='eficiencia.processados')) }}
+</section>
+
+<section class="grade-2 grade-rel">
+  <div class="painel estimativa">
+    <h2>{{ icone('clock', 'p') }}Horas economizadas<span class="selo medio">estimativa</span></h2>
+    {% if c.horas_estimadas is not none %}
+      <div class="grande-numero">{{ c.horas_estimadas|numero(1) }} h</div>
+      <p>{{ c.sem_intervencao }} documento(s) processado(s) sem intervenção × {{ c.tempo_manual_min|numero(1) }} min de referência por documento.</p>
+      <p class="nota-info">Estimativa, não medição: usa o tempo manual de referência configurado pela administração. Documentos que exigiram intervenção não entram.</p>
+    {% else %}
+      <p>Para estimar as horas economizadas, a administração precisa informar quanto tempo uma pessoa leva para lançar um documento à mão.</p>
+      {% if pode_configurar %}<a class="btn" href="#parametros">Configurar tempo de referência</a>{% else %}<p class="nota-info">Solicite à administração.</p>{% endif %}
+    {% endif %}
+  </div>
+  <div class="painel">
+    <h2>Tempos</h2>
+    <table class="tabela-resumo"><tbody>
+      <tr><td>Agente por NF-e (XML)</td><td class="num">{{ (c.tempo_medio_ms_nfe|numero(0) ~ ' ms') if c.tempo_medio_ms_nfe is not none else '—' }}</td></tr>
+      <tr><td>Agente por notinha (OCR)</td><td class="num">{{ (c.tempo_medio_ms_notinha|numero(0) ~ ' ms') if c.tempo_medio_ms_notinha is not none else '—' }}</td></tr>
+      <tr><td>Do recebimento ao lançamento no Asura</td><td class="num">{{ r.horas(c.ciclo_medio_h) }}{% if c.lancados %} <small>({{ c.lancados }} lançado(s))</small>{% endif %}</td></tr>
+      <tr><td>Enviados manualmente</td><td class="num"><a href="{{ det ~ filtro.qs(ind='eficiencia.manuais') }}">{{ c.manuais }}</a></td></tr>
+    </tbody></table>
+  </div>
+</section>
+
+<section class="grade-2 grade-rel">
+  <div class="painel"><h2>Canal de entrada</h2>{{ r.ranking(d.canais, 'Nenhum documento no período.') }}</div>
+  <div class="painel"><h2>Intervenções por tipo<small>nos documentos do período</small></h2>{{ r.ranking(d.intervencoes, 'Nenhuma intervenção humana registrada.') }}</div>
+</section>
+
+{% if pode_configurar %}
+<section class="painel" id="parametros">
+  <h2>{{ icone('settings', 'p') }}Parâmetros dos relatórios<small>somente administração · alterações auditadas</small></h2>
+  <form method="post" action="/relatorios/parametros" class="form-parametros">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="voltar" value="/relatorios?{{ filtro.qs(secao='eficiencia') }}">
+    {% for chave, df in definicoes.items() %}
+    <label class="campo-parametro"><span>{{ df.rotulo }} <small>({{ df.unidade }})</small></span>
+      <input type="text" inputmode="decimal" name="{{ chave }}" value="{{ parametros[chave]|numero(2) if parametros[chave] is not none else '' }}" {% if df.padrao is not none %}required{% endif %} placeholder="{{ 'não configurado' if df.padrao is none else '' }}">
+      <small>{{ df.ajuda }}{% if df.padrao is not none %} Padrão: {{ df.padrao|numero(1) }} {{ df.unidade }}.{% endif %}</small></label>
+    {% endfor %}
+    <div><button class="btn primario" type="submit">{{ icone('check', 'p') }}Salvar parâmetros</button></div>
+  </form>
+</section>
+{% endif %}
+
+<details class="painel definicoes"><summary>Como calculamos</summary><ul>
+  <li><b>Importados automaticamente</b>: chegaram por canal automático (pasta monitorada, e-mail, WhatsApp ou API). Upload feito por pessoa conta como manual.</li>
+  <li><b>Exigiram intervenção</b>: alguém tratou exceção (quarentena, correção, vínculo de produto, lançamento) ou o documento ainda espera por isso. As duas aprovações obrigatórias não contam como intervenção.</li>
+  <li><b>Itens reconhecidos automaticamente</b>: itens de notinha vinculados ao produto do Asura por memória, código de barras ou similaridade segura. Itens de NF-e (XML) ainda não são vinculados (Fase 5).</li>
+  <li><b>Correções manuais</b>: itens lidos pelo OCR que alguém alterou ÷ itens lidos pelo OCR.</li>
+  <li><b>Horas economizadas</b>: estimativa = documentos processados sem intervenção × tempo manual de referência. Não é medição.</li>
+</ul></details>

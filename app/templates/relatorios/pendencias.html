@@ -1,0 +1,50 @@
+{% set det = '/relatorios/detalhe?' %}
+{% set g = d.grupos %}
+<p class="nota-info nota-topo">{{ icone('info', 'p') }}<span>Fotografia de <b>agora</b>: todos os documentos ainda abertos, de qualquer data, com os filtros de restaurante e operador. O período não se aplica a esta aba.</span></p>
+<section class="cards kpis">
+  {{ r.card('Pendências internas do BPO', g.bpo.qtd, g.bpo.atrasados ~ ' atrasada(s)', det ~ filtro.qs(ind='pendencias.grupo:bpo'), 'perigo' if g.bpo.atrasados else 'alerta-card') }}
+  {{ r.card('Pendências do restaurante', g.restaurante.qtd, g.restaurante.atrasados ~ ' atrasada(s) · confirmação da compra', det ~ filtro.qs(ind='pendencias.grupo:restaurante'), 'perigo' if g.restaurante.atrasados else 'alerta-card') }}
+  {{ r.card('Fila do agente', g.agente.qtd, 'aguardando processamento automático', det ~ filtro.qs(ind='pendencias.grupo:agente')) }}
+  {{ r.card('Com erro', d.erros, 'leitura ou lançamento no Asura', det ~ filtro.qs(ind='pendencias.erros'), 'perigo' if d.erros else 'ok') }}
+  {{ r.card('Atrasados', d.total_atrasados, 'acima do prazo da etapa', det ~ filtro.qs(ind='pendencias.atrasados'), 'perigo' if d.total_atrasados else 'ok') }}
+</section>
+
+<section class="painel compacto">
+  <h2>Tempo de permanência em cada etapa</h2>
+  <div class="tabela-rolagem"><table>
+    <thead><tr><th>Etapa</th><th>Quem precisa agir</th><th class="num">Documentos</th><th class="num">Permanência média</th><th class="num">Mais antigo</th><th class="num">Prazo</th><th class="num">Atrasados</th><th class="num">Valor</th></tr></thead>
+    <tbody>
+    {% for e in d.etapas %}
+      <tr><td>{% if e.qtd %}<a href="{{ det ~ filtro.qs(ind='pendencias.etapa:' ~ e.etapa) }}">{{ e.rotulo }}</a>{% else %}{{ e.rotulo }}{% endif %}</td>
+        <td><span class="selo {{ {'bpo': 'medio', 'restaurante': 'alto', 'agente': 'baixo'}[e.responsavel] }}">{{ {'bpo': 'BPO', 'restaurante': 'Restaurante', 'agente': 'Agente'}[e.responsavel] }}</span></td>
+        <td class="num">{{ e.qtd }}</td><td class="num">{{ r.horas(e.media_h) }}</td><td class="num">{{ r.horas(e.max_h) }}</td>
+        <td class="num">{{ (e.prazo_h|numero(1) ~ ' h') if e.prazo_h is not none else '—' }}</td>
+        <td class="num">{% if e.atrasados %}<a class="texto-perigo" href="{{ det ~ filtro.qs(ind='pendencias.atraso:' ~ e.etapa) }}">{{ e.atrasados }}</a>{% else %}<span class="zero">0</span>{% endif %}</td>
+        <td class="num">{{ e.valor|moeda }}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% if not d.prazos_configurados %}<p class="nota-info rodape-painel">Prazos padrão do sistema.{% if pode_configurar %} <a href="/relatorios?{{ filtro.qs(secao='eficiencia') }}#parametros">Ajustar prazos</a>{% else %} A administração pode ajustá-los.{% endif %}</p>{% endif %}
+</section>
+
+<section class="grade-2 grade-rel">
+  <div class="painel">
+    <h2>Motivos das pendências</h2>
+    {{ r.ranking(d.motivos, 'Nenhuma pendência aberta.') }}
+  </div>
+  <div class="painel compacto">
+    <h2>Mais atrasados</h2>
+    {% if d.atrasados %}
+    <div class="tabela-rolagem"><table><thead><tr><th>Documento</th><th>Etapa</th><th class="num">Parado há</th></tr></thead><tbody>
+    {% for x in d.atrasados %}
+      <tr><td><a href="{{ x.url }}">{{ x.rotulo }}</a><br><small>{{ x.restaurante }}</small></td><td>{{ x.etapa_label }}</td><td class="num texto-perigo">{{ r.horas(x.idade_h) }}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+    {% else %}<div class="tudo-em-dia">{{ icone('circle-check') }}Nenhum documento acima do prazo.</div>{% endif %}
+  </div>
+</section>
+
+<details class="painel definicoes"><summary>Como calculamos</summary><ul>
+  <li>Pendências do <b>restaurante</b> (confirmação da compra) e pendências <b>internas do BPO</b> (conferência, erro, aprovação, liberação/entrada no Asura) são separadas. A fila do agente é trabalho automático.</li>
+  <li><b>Permanência</b>: tempo desde o último marco registrado da etapa (NF-e: importação, análise do BPO Guard ou liberação da quarentena; notinha: leitura, envio para confirmação, confirmação ou aprovação; erro de lançamento: última tentativa).</li>
+  <li><b>Atrasado</b>: parado na etapa há mais tempo que o prazo configurado pela administração.</li>
+</ul></details>

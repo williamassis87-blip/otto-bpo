@@ -14,3 +14,5 @@ pytesseract>=0.3.10
 pillow>=10.0
 numpy>=1.26
 pymupdf>=1.24
+# Relatórios: exportação em Excel (o PDF usa o PyMuPDF acima)
+openpyxl>=3.1

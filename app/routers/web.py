@@ -59,16 +59,14 @@ MENU = [
     ]),
     ("Gestão", [
         ("produtividade", "Produtividade", "/produtividade", "activity", LEITURA_AMPLA, None),
-        ("relatorios", "Relatórios", "/em-breve/relatorios", "chart-column", LEITURA_AMPLA, 7),
+        ("relatorios", "Relatórios", "/relatorios", "chart-column", None, None),
         ("auditoria", "Auditoria", "/auditoria", "scroll-text", (Perfil.ADMIN, Perfil.AUDITOR), None),
         ("configuracoes", "Configurações", "/configuracoes", "settings", (Perfil.ADMIN,), None),
     ]),
 ]
 # Páginas internas que pertencem a um item do menu
 ALIAS_MENU = {"notinhas": "fila", "lote": "importar"}
-FASES = {
-    "relatorios": (7, "Relatórios gerenciais e exportações."),
-}
+FASES: dict[str, tuple[int | None, str]] = {}
 
 
 def _menu_do_usuario(usuario: Usuario | None) -> list[tuple[str, list[dict]]]:

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block cabecalho %}Histórico · {{ doc.rotulo if doc else 'documento' }}{% endblock %}
+{% block subtitulo %}Todas as alterações e aprovações registradas na trilha de auditoria, com o responsável por cada ação.{% endblock %}
+{% block acoes %}
+  <a class="btn fantasma" href="/relatorios?{{ filtro.qs() }}">{{ icone('chevron-right', 'p voltar') }}Relatórios</a>
+  {% if doc %}<a class="btn primario" href="{{ doc.url }}">{{ icone('eye') }}Abrir documento</a>{% endif %}
+{% endblock %}
+{% block conteudo %}
+{% if doc %}
+<section class="cards kpis">
+  <div class="card"><span>Situação</span><strong class="valor">{{ doc.status_label }}</strong><small>{{ doc.etapa_label }}</small></div>
+  <div class="card"><span>Restaurante</span><strong class="valor">{{ doc.restaurante }}</strong><small>{{ doc.fornecedor }}</small></div>
+  <div class="card"><span>Valor</span><strong class="valor">{{ doc.valor|moeda if doc.valor is not none else '—' }}</strong><small>recebido em {{ doc.recebido_em|data_hora }}</small></div>
+  <div class="card {{ 'ok' if doc.lancado else '' }}"><span>Asura</span><strong class="valor">{{ 'Lançado' if doc.lancado else 'Não lançado' }}</strong><small>{{ doc.intervencoes }} intervenção(ões) humana(s)</small></div>
+</section>
+{% endif %}
+<section class="painel compacto">
+  <h2>{{ linhas|length }} registro(s)</h2>
+  {% if linhas %}
+  <div class="tabela-rolagem"><table>
+    <thead><tr><th>Quando</th><th>Ação</th><th>Responsável</th><th>IP</th><th>Detalhes</th></tr></thead>
+    <tbody>
+    {% for h in linhas %}
+      <tr><td class="nowrap">{{ h.quando|data_hora }}</td><td>{{ h.acao_label }}</td>
+        <td>{{ h.usuario }}{% if h.email %}<br><small>{{ h.email }}</small>{% endif %}</td><td><small>{{ h.ip or '—' }}</small></td>
+        <td class="detalhes-auditoria"><small>{{ h.detalhes }}</small></td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<div class="estado-vazio"><span class="icone-vazio">{{ icone('scroll-text', 'g') }}</span><h3>Sem registros</h3><p>Nenhuma ação registrada para este documento.</p></div>{% endif %}
+</section>
+{% endblock %}

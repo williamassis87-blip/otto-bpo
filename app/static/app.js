@@ -73,7 +73,7 @@
     if (!a || a.target || a.hasAttribute("download") || a.hasAttribute("data-nativo")) return false;
     var href = a.getAttribute("href");
     if (!href || href.charAt(0) === "#" || href.indexOf("mailto:") === 0) return false;
-    var url = new URL(a.href, window.location.href);
+    var url = new URL(href, window.location.href); /* getAttribute: também funciona com <a> dentro de SVG */
     if (url.origin !== window.location.origin) return false;
     if (/^\/(static|api)\//.test(url.pathname) || /\/(xml|paginas\/\d+)$/.test(url.pathname)) return false;
     return true;
@@ -85,7 +85,7 @@
     if (!linkInterno(a)) return;
     if (!document.getElementById("app-main")) return;
     ev.preventDefault();
-    navegar(a.href);
+    navegar(new URL(a.getAttribute("href"), window.location.href).toString());
   });
 
   window.addEventListener("popstate", function () {
@@ -239,7 +239,32 @@
     });
   }
 
+  /* Filtros dos Relatórios: período personalizado mostra as datas; trocar uma lista aplica o filtro. */
+  function iniciarFiltrosRelatorio(raiz) {
+    raiz.querySelectorAll("[data-filtros-rel]").forEach(function (form) {
+      var periodo = form.querySelector("[data-periodo]");
+      var datas = form.querySelector("[data-datas]");
+      form.querySelectorAll("select").forEach(function (sel) {
+        sel.addEventListener("change", function () {
+          if (sel === periodo && periodo.value === "personalizado") {
+            if (datas) {
+              datas.classList.remove("oculto");
+              datas.querySelectorAll("input").forEach(function (i) { i.disabled = false; });
+              var de = datas.querySelector("input"); if (de) de.focus();
+            }
+            return;
+          }
+          if (form.requestSubmit) form.requestSubmit(); else form.submit();
+        });
+      });
+      if (datas) datas.querySelectorAll("input").forEach(function (inp) {
+        inp.addEventListener("change", function () { if (periodo) periodo.value = "personalizado"; });
+      });
+    });
+  }
+
   function iniciar(raiz) {
+    iniciarFiltrosRelatorio(raiz);
     iniciarUploads(raiz);
     iniciarAbas(raiz);
     iniciarTooltips(raiz);

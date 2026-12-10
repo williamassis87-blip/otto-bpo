@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% import "_relatorios.html" as r with context %}
+{% block cabecalho %}Relatórios{% endblock %}
+{% block subtitulo %}Inteligência gerencial e operacional com os dados reais do Otto. Clique em qualquer número para ver os documentos que o compõem.{% endblock %}
+{% block acoes %}
+  {% set qs = filtro.qs(secao=secao) %}
+  <div class="grupo-exportar" role="group" aria-label="Exportar {{ secoes[secao][0] }}">
+    <a class="btn" data-nativo href="/relatorios/exportar?formato=xlsx&amp;{{ qs }}">{{ icone('file-spreadsheet') }}Excel</a>
+    <a class="btn" data-nativo href="/relatorios/exportar?formato=csv&amp;{{ qs }}">{{ icone('download') }}CSV</a>
+    <a class="btn primario" data-nativo href="/relatorios/exportar?formato=pdf&amp;{{ qs }}">{{ icone('file-text') }}PDF</a>
+  </div>
+{% endblock %}
+{% block conteudo %}
+{% if aviso %}<div class="alerta {{ aviso[0] }}">{{ aviso[1] }}</div>{% endif %}
+{{ r.barra_filtros(filtro, periodos, restaurantes, operadores, secao=secao, nomes=nomes) }}
+
+<nav class="abas abas-relatorio" aria-label="Relatórios">
+  {% for k, (rot, ic) in secoes.items() %}
+  <a class="aba {{ 'ativa' if k == secao }}" href="/relatorios?{{ filtro.qs(secao=k) }}" {% if k == secao %}aria-current="page"{% endif %}>{{ icone(ic, 'p') }}{{ abas[k] }}</a>
+  {% endfor %}
+</nav>
+
+<h2 class="titulo-secao-rel">{{ secoes[secao][0] }}</h2>
+{% include "relatorios/" ~ secao ~ ".html" %}
+{% endblock %}

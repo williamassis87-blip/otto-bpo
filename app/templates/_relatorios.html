@@ -1,0 +1,78 @@
+{# Componentes dos Relatórios: filtros, cards com drill-down, gráfico de colunas e ranking. #}
+
+{% macro barra_filtros(filtro, periodos, restaurantes, operadores, secao=None, ind=None, nomes={}) %}
+<form class="filtros-rel" method="get" action="{{ '/relatorios/detalhe' if ind else '/relatorios' }}" data-filtros-rel>
+  {% if secao and not ind %}<input type="hidden" name="secao" value="{{ secao }}">{% endif %}
+  {% if ind %}<input type="hidden" name="ind" value="{{ ind }}">{% endif %}
+  <div class="campo-filtro">
+    <label for="f-periodo">{{ icone('calendar', 'p') }}Período</label>
+    <select id="f-periodo" name="periodo" data-periodo>
+      {% for k, rot in periodos.items() %}<option value="{{ k }}" {{ 'selected' if k == filtro.periodo }}>{{ rot }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="campo-filtro datas {{ '' if filtro.periodo == 'personalizado' else 'oculto' }}" data-datas>
+    {% set off = '' if filtro.periodo == 'personalizado' else 'disabled' %}
+    <label for="f-de">De</label><input id="f-de" type="date" name="de" value="{{ filtro.de.isoformat() }}" {{ off }}>
+    <label for="f-ate">Até</label><input id="f-ate" type="date" name="ate" value="{{ filtro.ate.isoformat() }}" {{ off }}>
+  </div>
+  {% if not filtro.restaurante_fixo %}
+  <div class="campo-filtro">
+    <label for="f-rest">{{ icone('store', 'p') }}Restaurante</label>
+    <select id="f-rest" name="restaurante">
+      <option value="">Todos</option>
+      {% for r in restaurantes %}<option value="{{ r.id }}" {{ 'selected' if r.id == filtro.restaurante_id }}>{{ r.nome }}</option>{% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  {% if operadores %}
+  <div class="campo-filtro">
+    <label for="f-op">{{ icone('user', 'p') }}Operador</label>
+    <select id="f-op" name="operador">
+      <option value="">Todos</option>
+      {% for u in operadores %}<option value="{{ u.id }}" {{ 'selected' if u.id == filtro.operador_id }}>{{ u.nome }}</option>{% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  <button class="btn" type="submit">{{ icone('filter', 'p') }}Aplicar</button>
+</form>
+<p class="resumo-filtro">{{ icone('calendar', 'p') }}{{ filtro.rotulo_periodo }}
+  {% if nomes.restaurante %} · {{ nomes.restaurante }}{% endif %}{% if nomes.operador %} · operador: {{ nomes.operador }}{% endif %}</p>
+{% if filtro.aviso %}<div class="alerta erro">{{ filtro.aviso }}</div>{% endif %}
+{% endmacro %}
+
+{% macro card(rotulo, valor, detalhe='', href=None, classe='') %}
+{% if href %}<a class="card {{ classe }}" href="{{ href }}">{% else %}<div class="card {{ classe }}">{% endif %}
+  <span>{{ rotulo }}</span><strong>{{ valor }}</strong>{% if detalhe %}<small>{{ detalhe }}</small>{% endif %}
+  {% if href %}{{ icone('arrow-right', 'p seta') }}</a>{% else %}</div>{% endif %}
+{% endmacro %}
+
+{% macro grafico(g, aria, vazio_titulo='Sem movimento no período', vazio_texto='Ajuste os filtros para ver outro período.') %}
+{% if g.vazio %}
+<div class="estado-vazio"><span class="icone-vazio">{{ icone('chart-column', 'g') }}</span><h3>{{ vazio_titulo }}</h3><p>{{ vazio_texto }}</p></div>
+{% else %}
+<svg class="grafico" viewBox="0 0 {{ g.largura }} {{ g.altura }}" role="img" aria-label="{{ aria }}">
+  {% for t in g.marcas %}<line class="eixo" x1="{{ g.esq }}" x2="{{ g.largura }}" y1="{{ t.y }}" y2="{{ t.y }}"/><text class="rotulo-eixo" x="{{ g.esq - 8 }}" y="{{ t.y + 4 }}" text-anchor="end">{{ t.valor }}</text>{% endfor %}
+  {% for b in g.barras %}
+    {% if b.caminho %}<path class="barra" d="{{ b.caminho }}"/>{% endif %}
+    {% if loop.index0 == g.maior %}<text class="valor-barra" x="{{ b.x + b.largura / 2 }}" y="{{ b.y - 6 }}" text-anchor="middle">{{ b.valor }}</text>{% endif %}
+    {% if b.mostrar_rotulo %}<text class="rotulo-eixo" x="{{ b.x + b.largura / 2 }}" y="{{ g.base_y + 18 }}" text-anchor="middle">{{ b.rotulo }}</text>{% endif %}
+    {% if b.valor and b.href %}<a href="{{ b.href }}" aria-label="{{ b.tip|replace('|', ' · ') }}"><rect class="alvo clicavel" x="{{ b.alvo_x }}" y="0" width="{{ b.alvo_largura }}" height="{{ g.base_y }}" data-tip="{{ b.tip }}|Clique para ver os documentos"><title>{{ b.tip|replace('|', ' · ') }}</title></rect></a>
+    {% else %}<rect class="alvo" x="{{ b.alvo_x }}" y="0" width="{{ b.alvo_largura }}" height="{{ g.base_y }}" tabindex="0" data-tip="{{ b.tip }}"><title>{{ b.tip|replace('|', ' · ') }}</title></rect>{% endif %}
+  {% endfor %}
+</svg>
+{% endif %}
+{% endmacro %}
+
+{% macro ranking(itens, vazio='Nada a mostrar com os filtros selecionados.') %}
+{% if itens %}
+<ul class="funil ranking">
+  {% for x in itens %}
+  <li>{% if x.href %}<a href="{{ x.href }}" title="{{ x.rotulo }}">{{ x.rotulo }}</a>{% else %}<span title="{{ x.rotulo }}">{{ x.rotulo }}</span>{% endif %}
+    <span class="trilho"><i class="largura-{{ x.largura }}"></i></span><span class="n">{{ x.valor }}</span></li>
+  {% endfor %}
+</ul>
+{% else %}<p class="vazio-texto">{{ vazio }}</p>{% endif %}
+{% endmacro %}
+
+{% macro horas(v) %}{% if v is none %}—{% elif v < 1 %}{{ (v * 60)|numero(0) }} min{% elif v < 48 %}{{ v|numero(1) }} h{% else %}{{ (v / 24)|numero(1) }} dias{% endif %}{% endmacro %}
+{% macro pct(v) %}{{ (v|numero(1) ~ '%') if v is not none else '—' }}{% endmacro %}

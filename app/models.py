@@ -732,3 +732,18 @@ class VinculoProduto(Base):
 
     produto: Mapped[ProdutoAsura] = relationship()
     aprovado_por: Mapped[Usuario | None] = relationship()
+
+
+# ====================================================================== Parâmetros da administração
+class Parametro(Base):
+    """Parâmetro configurável pela administração (ex.: tempo manual de referência dos relatórios).
+
+    Toda alteração é auditada (`parametro.alterado`). Valor guardado como texto; quem lê converte.
+    """
+
+    __tablename__ = "parametros"
+
+    chave: Mapped[str] = mapped_column(String(80), primary_key=True)
+    valor: Mapped[str] = mapped_column(String(300))
+    atualizado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)

@@ -419,3 +419,45 @@ input.curto{width:84px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* larguras proporcionais sem style inline (CSP) */
 .largura-0{width:0%}.largura-5{width:5%}.largura-10{width:10%}.largura-15{width:15%}.largura-20{width:20%}.largura-25{width:25%}.largura-30{width:30%}.largura-35{width:35%}.largura-40{width:40%}.largura-45{width:45%}.largura-50{width:50%}.largura-55{width:55%}.largura-60{width:60%}.largura-65{width:65%}.largura-70{width:70%}.largura-75{width:75%}.largura-80{width:80%}.largura-85{width:85%}.largura-90{width:90%}.largura-95{width:95%}.largura-100{width:100%}
+
+/* ---------------------------------------------------------------- Relatórios */
+.filtros-rel{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px;background:var(--branco);border:1px solid var(--borda-2);border-radius:var(--raio);padding:14px 16px;margin-bottom:8px;box-shadow:var(--sombra)}
+.campo-filtro{display:flex;flex-direction:column;gap:5px;min-width:170px}
+.campo-filtro label{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--texto-3);text-transform:uppercase;letter-spacing:.04em}
+.campo-filtro select,.campo-filtro input{min-width:170px}
+.campo-filtro.datas{flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap}
+.campo-filtro.datas label{text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--texto-2)}
+.campo-filtro.datas input{min-width:150px}
+.oculto{display:none!important}
+.resumo-filtro{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--texto-3);margin:0 0 14px}
+.grupo-exportar{display:inline-flex;gap:8px;flex-wrap:wrap}
+.abas-relatorio{margin-bottom:18px}
+.abas-relatorio .aba{text-decoration:none}
+.grade-rel{align-items:start}
+.tabela-resumo td{padding:9px 4px}
+.tabela-resumo td.num{font-weight:600}
+.zero{color:var(--texto-3)}
+.texto-perigo{color:var(--erro);font-weight:600}
+.ranking li{grid-template-columns:minmax(120px,240px) minmax(0,1fr) 48px}
+.ranking li a,.ranking li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vazio-texto{color:var(--texto-3);font-size:13px;margin:6px 0}
+.nota-topo{display:flex;align-items:center;gap:8px;margin:0 0 14px}
+.rodape-painel{padding:12px 20px 16px;margin:0}
+.estimativa h2 .selo{margin-left:8px}
+.grande-numero{font-size:38px;font-weight:700;letter-spacing:-.02em;color:var(--midnight);margin:6px 0 4px;font-variant-numeric:tabular-nums}
+.form-parametros{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px 20px}
+.form-parametros>div{grid-column:1/-1}
+.campo-parametro{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
+.campo-parametro small{font-weight:400;color:var(--texto-3);line-height:1.45}
+.grafico a .alvo.clicavel,.grafico .alvo.clicavel{cursor:pointer}
+.voltar{transform:rotate(180deg)}
+.acoes-linha{white-space:nowrap}
+.acoes-linha .btn-link{display:inline-flex;align-items:center;gap:4px;margin-right:8px}
+.detalhes-auditoria{max-width:420px;overflow-wrap:anywhere}
+@media (max-width:900px){.campo-filtro,.campo-filtro select{min-width:0;width:100%}.filtros-rel>.btn{width:100%}}
+.cards.tres{grid-template-columns:repeat(3,minmax(0,1fr))}
+.abas-relatorio{flex-wrap:wrap;overflow-x:visible}
+@media (max-width:900px){.cards.tres{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.cards.tres{grid-template-columns:1fr}}
+.titulo-secao-rel{font-size:16px;font-weight:650;margin:0 0 14px;color:var(--midnight)}
+.abas-relatorio{flex-wrap:nowrap;overflow-x:auto}
