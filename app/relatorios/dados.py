@@ -270,7 +270,10 @@ def _doc_notinha(d: DocumentoCompra, marcos: dict[str, datetime], com_erro_leitu
     lanc = d.lancamento
     avisos = _json(d.avisos)
     codigos_aviso = {a.get("codigo") for a in avisos}
-    duplicado = bool(d.duplicado_de_id or d.nota_fiscal_id) and bool(codigos_aviso & AVISOS_DUPLICADO)
+    # Duas fotos da mesma compra apontam uma para a outra: a primeira recebida é a entrada, a seguinte é a duplicada.
+    # Compra que já entrou pelo XML (nota_fiscal_id) é sempre duplicada.
+    duplicado = (("JA_IMPORTADA_XML" in codigos_aviso and bool(d.nota_fiscal_id))
+                 or ("DUPLICADA_CHAVE" in codigos_aviso and bool(d.duplicado_de_id) and d.duplicado_de_id < d.id))
     lidos = [i for i in d.itens if i.confianca is not None]
     nome = d.estabelecimento or "Estabelecimento não identificado"
     return Doc(

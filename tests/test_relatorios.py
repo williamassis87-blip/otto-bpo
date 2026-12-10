@@ -132,6 +132,16 @@ def test_filtros_de_restaurante_periodo_e_operador(db, cenario, admin, analista,
     assert secoes.producao(db, _filtro(admin, operador=str(admin.id)))["c"]["recebidos"] == 0
 
 
+def test_duas_fotos_da_mesma_compra_contam_uma_entrada(db, cenario, admin, analista):
+    d1, d2 = cenario["d1"], cenario["d2"]
+    N.solicitar_confirmacao(db, d1, analista)  # a revalidação marca a primeira como "duplicada da segunda"
+    db.commit()
+    assert d1.duplicado_de_id == d2.id and d2.duplicado_de_id == d1.id
+    p = secoes.producao(db, _filtro(admin))
+    chaves = {d.chave for d in p["conjuntos"]["recebidos"].docs}
+    assert f"notinha:{d1.id}" in chaves and f"notinha:{d2.id}" not in chaves and p["duplicados_excluidos"] == 1
+
+
 def test_divergencias_e_auditoria(db, cenario, admin):
     d = secoes.divergencias(db, _filtro(admin))
     c = d["c"]
