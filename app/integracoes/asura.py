@@ -69,15 +69,18 @@ class ItemEntrada:
 
 @dataclass
 class DocumentoEntrada:
-    """A nota em formato neutro. Cada conector traduz para o formato do Asura."""
+    """A compra em formato neutro (NF-e XML ou notinha). Cada conector traduz para o formato do Asura."""
 
-    chave_acesso: str
-    numero: str
-    serie: str
-    modelo: str
+    referencia: str  # chave de idempotência (chave de acesso ou "notinha:<id>")
+    origem: str  # "nfe_xml" | "notinha_ocr"
+    tipo_documento: str  # "nfe", "nfce", "cupom_sat", "comprovante"
+    chave_acesso: str | None
+    numero: str | None
+    serie: str | None
+    modelo: str | None
     data_emissao: datetime | None
-    fornecedor_cnpj: str
-    fornecedor_razao_social: str
+    fornecedor_cnpj: str | None
+    fornecedor_razao_social: str | None
     restaurante_cnpj: str
     valor_produtos: Decimal
     valor_desconto: Decimal
@@ -90,6 +93,8 @@ class DocumentoEntrada:
     protocolo_autorizacao: str | None
     itens: list[ItemEntrada] = field(default_factory=list)
     xml_original: bytes = b""
+    valor_acrescimo: Decimal = Decimal("0")
+    imagens_sha256: list[str] = field(default_factory=list)  # notinha: fotos que comprovam a compra
 
     def resumo(self) -> dict:
         d = asdict(self)
@@ -99,6 +104,7 @@ class DocumentoEntrada:
 
 def montar_documento(nota: NotaFiscal) -> DocumentoEntrada:
     return DocumentoEntrada(
+        referencia=nota.chave_acesso, origem="nfe_xml", tipo_documento="nfe" if nota.modelo == "55" else "nfce",
         chave_acesso=nota.chave_acesso, numero=nota.numero, serie=nota.serie, modelo=nota.modelo,
         data_emissao=nota.data_emissao, fornecedor_cnpj=nota.emitente_cnpj,
         fornecedor_razao_social=nota.emitente_razao_social, restaurante_cnpj=nota.restaurante.cnpj,
@@ -139,6 +145,17 @@ class ConectorAsura(Protocol):
     def consultar_por_chave(self, chave_acesso: str) -> RetornoAsura | None:
         """SUCESSO se a nota já existe no Asura, NAO_ENVIADO se não existe, None se o conector não sabe consultar."""
 
+    # Consultas de cadastro (opcionais: sem elas o catálogo vem do CSV exportado do Asura,
+    # app/produtos/catalogo.py::importar_csv). Devolvem listas de dicionários.
+    def consultar_fornecedores(self, restaurante_cnpj: str) -> list[dict]:
+        """[{codigo, cnpj, razao_social}] dos fornecedores cadastrados no Asura para o restaurante."""
+
+    def consultar_produtos(self, restaurante_cnpj: str) -> list[dict]:
+        """[{codigo, descricao, unidade, ean}] — alimenta produtos_asura."""
+
+    def consultar_unidades(self) -> list[dict]:
+        """[{codigo, descricao}] das unidades de medida do Asura (para a conversão de unidades)."""
+
 
 def conector_padrao() -> ConectorAsura | None:
     """Nenhum conector oficial disponível ainda (ver docs/integracao-asura.md)."""
@@ -163,16 +180,28 @@ def impedimentos_para_lancar(nota: NotaFiscal) -> list[str]:
     return problemas
 
 
+def _entidade(lanc: LancamentoAsura) -> tuple[str, int]:
+    if lanc.nota_id:
+        return "nota_fiscal", lanc.nota_id
+    return "documento_compra", lanc.documento_compra_id
+
+
 def _concluir(db: Session, lanc: LancamentoAsura, ret: RetornoAsura, momento) -> None:
-    nota = lanc.nota
+    from app.models import StatusDocumentoCompra
+
     lanc.status = StatusLancamento.LANCADO
     lanc.protocolo = (ret.protocolo or "")[:100] or None
     lanc.resposta = ret.resposta_bruta
     lanc.erro = None
     lanc.concluido_em = momento
-    nota.status = StatusNota.LANCADA  # regra 9: só depois do sucesso confirmado
-    nota.concluida_em = momento
-    audit.registrar(db, "asura.lancada", None, "nota_fiscal", nota.id,
+    if lanc.nota is not None:
+        lanc.nota.status = StatusNota.LANCADA  # regra 9: só depois do sucesso confirmado
+        lanc.nota.concluida_em = momento
+    else:
+        lanc.documento_compra.status = StatusDocumentoCompra.LANCADO
+        lanc.documento_compra.concluido_em = momento
+    entidade, eid = _entidade(lanc)
+    audit.registrar(db, "asura.lancada", None, entidade, eid,
                     {"protocolo": lanc.protocolo, "conector": lanc.conector, "tentativas": lanc.tentativas,
                      "mensagem": ret.mensagem})
 
@@ -202,92 +231,125 @@ def reconciliar(db: Session, conector: ConectorAsura, resumo: ResumoExecucao) ->
     ).scalars().all()
     for lanc in abertos:
         try:
-            ret = conector.consultar_por_chave(lanc.chave_acesso)
+            ret = conector.consultar_por_chave(lanc.chave_acesso) if lanc.chave_acesso else None
         except Exception as exc:  # noqa: BLE001
-            log.warning("Reconciliação falhou para %s: %s", lanc.chave_acesso, exc)
+            log.warning("Reconciliação falhou para %s: %s", lanc.referencia, exc)
             ret = None
         momento = agora()
+        entidade, eid = _entidade(lanc)
         if ret is None:
             if lanc.status != StatusLancamento.INCERTO:
                 lanc.status = StatusLancamento.INCERTO
                 lanc.erro = "Não foi possível confirmar se o Asura gravou a entrada. Confira no Asura antes de reenviar."
-                audit.registrar(db, "asura.incerto", None, "nota_fiscal", lanc.nota_id, {"erro": lanc.erro})
+                audit.registrar(db, "asura.incerto", None, entidade, eid, {"erro": lanc.erro})
                 resumo.incertas += 1
         elif ret.resultado == ResultadoEnvio.SUCESSO:
             _concluir(db, lanc, ret, momento)
             resumo.reconciliadas += 1
         elif ret.resultado == ResultadoEnvio.NAO_ENVIADO:
             lanc.status = StatusLancamento.PENDENTE  # confirmado que não entrou: pode enviar de novo
-            audit.registrar(db, "asura.reconciliado_nao_enviado", None, "nota_fiscal", lanc.nota_id, {})
+            audit.registrar(db, "asura.reconciliado_nao_enviado", None, entidade, eid, {})
             resumo.reconciliadas += 1
         db.commit()
 
 
+def _enviar(db: Session, conector: ConectorAsura, lanc: LancamentoAsura, documento: DocumentoEntrada,
+            resumo: ResumoExecucao) -> None:
+    """Envio com marcador durável e classificação do retorno (comum a NF-e e notinha)."""
+    lanc.status = StatusLancamento.ENVIANDO
+    lanc.conector = conector.nome[:60]
+    lanc.tentativas = (lanc.tentativas or 0) + 1
+    lanc.ultima_tentativa_em = agora()
+    db.add(lanc)
+    db.flush()
+    entidade, eid = _entidade(lanc)
+    audit.registrar(db, "asura.envio_iniciado", None, entidade, eid,
+                    {"conector": lanc.conector, "tentativa": lanc.tentativas, "referencia": lanc.referencia})
+    db.commit()  # marcador durável ANTES de chamar o Asura
+
+    try:
+        ret = conector.lancar(documento)
+    except Exception as exc:  # noqa: BLE001  exceção no meio do envio = não se sabe se gravou
+        ret = RetornoAsura(ResultadoEnvio.INDETERMINADO, mensagem=f"{type(exc).__name__}: {exc}")
+
+    momento = agora()
+    if ret.resultado == ResultadoEnvio.SUCESSO:
+        _concluir(db, lanc, ret, momento)
+        resumo.lancadas += 1
+    elif ret.resultado == ResultadoEnvio.REJEITADO:
+        lanc.status, lanc.erro, lanc.resposta = StatusLancamento.REJEITADO, ret.mensagem, ret.resposta_bruta
+        audit.registrar(db, "asura.rejeitada", None, entidade, eid, {"mensagem": ret.mensagem})
+        resumo.rejeitadas += 1
+    elif ret.resultado == ResultadoEnvio.NAO_ENVIADO:
+        lanc.status, lanc.erro = StatusLancamento.ERRO, ret.mensagem
+        audit.registrar(db, "asura.falha_antes_do_envio", None, entidade, eid, {"mensagem": ret.mensagem})
+        resumo.falhas += 1
+    else:
+        lanc.status, lanc.erro = StatusLancamento.INCERTO, ret.mensagem
+        audit.registrar(db, "asura.incerto", None, entidade, eid, {"mensagem": ret.mensagem})
+        resumo.incertas += 1
+    db.commit()
+
+
+def _travar(db: Session, stmt):
+    if db.get_bind().dialect.name == "postgresql":
+        stmt = stmt.with_for_update(skip_locked=True)  # vários agentes em paralelo não pegam o mesmo documento
+    return db.execute(stmt).scalar_one_or_none()
+
+
 def executar_lancamentos(db: Session, conector: ConectorAsura, limite: int = 100) -> ResumoExecucao:
-    """Lança no Asura as notas aprovadas. Cada nota em sua própria transação."""
+    """Lança no Asura as NF-e APROVADAS e as notinhas LIBERADAS. Cada uma em sua própria transação."""
+    from app.models import DocumentoCompra, StatusDocumentoCompra
+    from app.notinhas import servico as notinhas
+
     resumo = ResumoExecucao()
     reconciliar(db, conector, resumo)
+    reenviaveis = (StatusLancamento.PENDENTE, StatusLancamento.ERRO)
 
+    # ---- NF-e (XML)
     sem_lancamento = select(NotaFiscal.id).where(
         NotaFiscal.status == StatusNota.APROVADA,
-        ~NotaFiscal.id.in_(select(LancamentoAsura.nota_id)),
+        ~NotaFiscal.id.in_(select(LancamentoAsura.nota_id).where(LancamentoAsura.nota_id.is_not(None))),
     )
     reenvio = select(LancamentoAsura.nota_id).join(NotaFiscal).where(
-        NotaFiscal.status == StatusNota.APROVADA,
-        LancamentoAsura.status.in_((StatusLancamento.PENDENTE, StatusLancamento.ERRO)),
+        NotaFiscal.status == StatusNota.APROVADA, LancamentoAsura.status.in_(reenviaveis),
         LancamentoAsura.tentativas < MAX_TENTATIVAS,
     )
     ids = sorted(set(db.execute(sem_lancamento).scalars()) | set(db.execute(reenvio).scalars()))[:limite]
-
     for nota_id in ids:
-        stmt = select(NotaFiscal).where(NotaFiscal.id == nota_id)
-        if db.get_bind().dialect.name == "postgresql":
-            stmt = stmt.with_for_update(skip_locked=True)  # vários agentes em paralelo não pegam a mesma nota
-        nota = db.execute(stmt).scalar_one_or_none()
+        nota = _travar(db, select(NotaFiscal).where(NotaFiscal.id == nota_id))
         if nota is None:
             continue
-        impedimentos = impedimentos_para_lancar(nota)
-        if impedimentos:
+        if impedimentos_para_lancar(nota):
             resumo.impedidas += 1
             db.rollback()
             continue
-        lanc = nota.lancamento or LancamentoAsura(nota=nota, chave_acesso=nota.chave_acesso,
+        lanc = nota.lancamento or LancamentoAsura(nota=nota, referencia=nota.chave_acesso,
+                                                  chave_acesso=nota.chave_acesso,
                                                   status=StatusLancamento.PENDENTE, tentativas=0)
-        if lanc.status not in (StatusLancamento.PENDENTE, StatusLancamento.ERRO):
+        if lanc.status not in reenviaveis or lanc.tentativas >= MAX_TENTATIVAS:
             db.rollback()
             continue
-        documento = montar_documento(nota)
-        lanc.status = StatusLancamento.ENVIANDO
-        lanc.conector = conector.nome[:60]
-        lanc.tentativas = (lanc.tentativas or 0) + 1
-        lanc.ultima_tentativa_em = agora()
-        db.add(lanc)
-        audit.registrar(db, "asura.envio_iniciado", None, "nota_fiscal", nota.id,
-                        {"conector": lanc.conector, "tentativa": lanc.tentativas})
-        db.commit()  # marcador durável ANTES de chamar o Asura
+        _enviar(db, conector, lanc, montar_documento(nota), resumo)
 
-        try:
-            ret = conector.lancar(documento)
-        except Exception as exc:  # noqa: BLE001  exceção no meio do envio = não se sabe se gravou
-            ret = RetornoAsura(ResultadoEnvio.INDETERMINADO, mensagem=f"{type(exc).__name__}: {exc}")
-
-        momento = agora()
-        if ret.resultado == ResultadoEnvio.SUCESSO:
-            _concluir(db, lanc, ret, momento)
-            resumo.lancadas += 1
-        elif ret.resultado == ResultadoEnvio.REJEITADO:
-            lanc.status, lanc.erro, lanc.resposta = StatusLancamento.REJEITADO, ret.mensagem, ret.resposta_bruta
-            audit.registrar(db, "asura.rejeitada", None, "nota_fiscal", nota.id, {"mensagem": ret.mensagem})
-            resumo.rejeitadas += 1
-        elif ret.resultado == ResultadoEnvio.NAO_ENVIADO:
-            lanc.status, lanc.erro = StatusLancamento.ERRO, ret.mensagem
-            audit.registrar(db, "asura.falha_antes_do_envio", None, "nota_fiscal", nota.id, {"mensagem": ret.mensagem})
-            resumo.falhas += 1
-        else:
-            lanc.status, lanc.erro = StatusLancamento.INCERTO, ret.mensagem
-            audit.registrar(db, "asura.incerto", None, "nota_fiscal", nota.id, {"mensagem": ret.mensagem})
-            resumo.incertas += 1
-        db.commit()
+    # ---- notinhas (OCR)
+    ids = db.execute(
+        select(DocumentoCompra.id).where(DocumentoCompra.status == StatusDocumentoCompra.LIBERADO)
+        .order_by(DocumentoCompra.id).limit(limite)
+    ).scalars().all()
+    for doc_id in ids:
+        doc = _travar(db, select(DocumentoCompra).where(DocumentoCompra.id == doc_id))
+        if doc is None:
+            continue
+        if notinhas.impedimentos_para_lancar(doc):
+            resumo.impedidas += 1
+            db.rollback()
+            continue
+        lanc = doc.lancamento
+        if lanc is None or lanc.status not in reenviaveis or lanc.tentativas >= MAX_TENTATIVAS:
+            db.rollback()
+            continue
+        _enviar(db, conector, lanc, notinhas.montar_documento(doc), resumo)
     return resumo
 
 
@@ -303,7 +365,7 @@ def tratar_lancamento(db: Session, lanc: LancamentoAsura, usuario: Usuario, acao
     texto = _exigir_justificativa(observacao, "A observação")
     if lanc.status not in (StatusLancamento.REJEITADO, StatusLancamento.INCERTO, StatusLancamento.ERRO):
         raise GuardErro("Este lançamento não está aguardando tratamento.")
-    nota = lanc.nota
+    alvo = lanc.nota or lanc.documento_compra
     if acao == "reenviar":
         lanc.status, lanc.tentativas = StatusLancamento.PENDENTE, 0
     elif acao == "ja_lancada":
@@ -311,8 +373,9 @@ def tratar_lancamento(db: Session, lanc: LancamentoAsura, usuario: Usuario, acao
                                          mensagem="Confirmado manualmente no Asura"), agora())
     else:
         raise GuardErro("Ação inválida.")
-    intervencoes.registrar(db, nota, usuario, intervencoes.TRATAR_LANCAMENTO, f"{acao}: {texto}")
-    audit.registrar(db, "asura.tratado", usuario, "nota_fiscal", nota.id, {"acao": acao, "observacao": texto})
+    intervencoes.registrar(db, alvo, usuario, intervencoes.TRATAR_LANCAMENTO, f"{acao}: {texto}")
+    entidade, eid = _entidade(lanc)
+    audit.registrar(db, "asura.tratado", usuario, entidade, eid, {"acao": acao, "observacao": texto})
 
 
 def resumo_json(documento: DocumentoEntrada) -> str:

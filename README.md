@@ -7,6 +7,17 @@ Asura (Colibri). Pessoas atuam só nas exceções e nas aprovações que exigem 
 > **Regra inegociável:** nenhuma nota é lançada no Asura sem confirmação do restaurante,
 > validação fiscal e aprovação independente do BPO. Depois delas, quem lança é o agente.
 
+## OCR Fiscal Inteligente (notinhas)
+
+Tela **Importar notinha**: o restaurante (pelo celular) ou o BPO envia a foto (JPG/PNG/PDF, várias fotos da mesma
+notinha ou vários documentos). O sistema corrige inclinação e iluminação, lê o texto (Tesseract) e o QR Code, extrai
+cabeçalho, itens e totais, relaciona cada item a um produto do Asura (vínculos aprovados são memorizados), confere os
+valores, valida chave/CNPJ/data/destinatário/duplicidade/situação fiscal e separa documento fiscal de comprovante
+comercial. Depois: confirmação do restaurante → aprovação do BPO (outra pessoa) → liberação para o agente lançar
+no Asura. Catálogo do Asura importado por CSV na tela **Produtos**. Detalhes em `docs/ocr-fiscal.md`.
+
+Requer o Tesseract no servidor (já incluso no Docker): `apt-get install tesseract-ocr tesseract-ocr-por`.
+
 ## Agente operacional e produtividade
 
 - `python -m app.cli agente` (serviço `agente` no docker-compose) roda em ciclo contínuo: coleta da pasta
@@ -105,6 +116,9 @@ Faça backup antes (`scripts/backup.sh`).
 
 ## Testes automatizados
 
+Os testes de OCR geram fotos sintéticas de notinhas (`tests/notinha_factory.py`: inclinação, sombra, desfoque,
+várias fotos, PDF) e exigem o Tesseract instalado (são pulados se não houver).
+
 ```bash
 pytest                                              # SQLite em memória
 TEST_DATABASE_URL=postgresql+psycopg://bpo:senha@localhost:5432/bpo_teste pytest   # PostgreSQL (inclui triggers)
@@ -140,11 +154,15 @@ app/
   agente/intervencoes.py  registro de intervenções humanas
   integracoes/asura.py esteira de entrada no Asura (portão, idempotência, reconciliação)
   services/metricas.py indicadores de produtividade
+  ocr/                 OCR Fiscal: imagem, motor (Tesseract), QR Code, leitor de cupom, pipeline
+  produtos/            normalização, correspondência, catálogo CSV e cadastro novo com aprovação
+  notinhas/servico.py  fluxo das notinhas: conferência, antifraude, aprovações, liberação Asura
+  routers/notinhas.py  telas Importar notinha e Produtos
   routers/web.py routers/api.py
   templates/ static/
-migrations/            migrações Alembic (0001 = Fases 1-2, 0002 = BPO Guard, 0003 = agente operacional)
+migrations/            migrações Alembic (0001 = Fases 1-2, 0002 = BPO Guard, 0003 = agente, 0004 = OCR Fiscal)
 sql/audit_imutavel.sql triggers de imutabilidade
-docs/                  especificação original, integração Asura e SEFAZ
+docs/                  especificação original, integração Asura, SEFAZ e OCR Fiscal
 tests/                 testes automatizados
 ```
 

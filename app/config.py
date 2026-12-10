@@ -83,6 +83,12 @@ class Settings:
     sefaz_ca_bundle: str = field(default_factory=lambda: os.getenv("SEFAZ_CA_BUNDLE", ""))
     sefaz_timeout: int = field(default_factory=lambda: int(os.getenv("SEFAZ_TIMEOUT", "20")))
 
+    # OCR Fiscal (notinhas)
+    ocr_max_bytes: int = field(default_factory=lambda: int(os.getenv("OCR_MAX_BYTES", str(15 * 1024 * 1024))))
+    ocr_max_arquivos: int = field(default_factory=lambda: int(os.getenv("OCR_MAX_ARQUIVOS", "10")))
+    notinha_dias_antiga: int = field(default_factory=lambda: int(os.getenv("NOTINHA_DIAS_ANTIGA", "45")))
+    produtos_vinculo_automatico: bool = field(default_factory=lambda: _bool("PRODUTOS_VINCULO_AUTOMATICO", True))
+
     @property
     def sefaz_configurada(self) -> bool:
         return bool(self.sefaz_cert_pem and self.sefaz_key_pem)

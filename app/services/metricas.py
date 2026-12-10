@@ -150,6 +150,10 @@ def calcular(db: Session, periodo: str = "24h", fim: datetime | None = None) -> 
         .group_by(Intervencao.tipo).order_by(func.count().desc())
     ).all()
 
+    pendencias = pendencias_agora(db)
+    ocr = notinhas(db, inicio, fim)
+    pendencias["notinhas_com_excecao"] = ocr["excecoes"]
+    pendencias["excecoes"] += ocr["excecoes"]
     return {
         "periodo": periodo,
         "inicio": inicio,
@@ -177,8 +181,41 @@ def calcular(db: Session, periodo: str = "24h", fim: datetime | None = None) -> 
         "pct_canal_automatico": _pct(automaticos, total),
         "por_canal": Counter(n.origem.value for n in notas).most_common(),
         "intervencoes_por_tipo": [(rotulo(t), q) for t, q in interv],
-        "pendencias": pendencias_agora(db),
+        "pendencias": pendencias,
+        "notinhas": ocr,
         "agente": status_agente(db),
+    }
+
+
+def notinhas(db: Session, inicio: datetime, fim: datetime) -> dict:
+    """Indicadores do OCR Fiscal: o quanto da digitação manual a leitura automática eliminou."""
+    from app.models import DocumentoCompra, DocumentoCompraItem, StatusDocumentoCompra
+
+    docs = db.execute(select(DocumentoCompra.id, DocumentoCompra.processamento_ms, DocumentoCompra.intervencoes_humanas,
+                             DocumentoCompra.status)
+                      .where(DocumentoCompra.criado_em >= inicio, DocumentoCompra.criado_em < fim)).all()
+    ids = [d.id for d in docs]
+    itens = db.execute(select(DocumentoCompraItem.corrigido, DocumentoCompraItem.confianca,
+                              DocumentoCompraItem.vinculo_tipo)
+                       .where(DocumentoCompraItem.documento_id.in_(ids))).all() if ids else []
+    lidos = [i for i in itens if i.confianca is not None]  # itens digitados não têm confiança de OCR
+    abertos = db.execute(select(DocumentoCompra).where(DocumentoCompra.status.in_(
+        (StatusDocumentoCompra.ERRO_LEITURA, StatusDocumentoCompra.EM_CONFERENCIA)))).scalars().all()
+    excecoes = [d for d in abertos if d.status == StatusDocumentoCompra.ERRO_LEITURA or d.divergente
+                or any(not i.produto_id for i in d.itens)]
+    processadas = [d for d in docs if d.status != StatusDocumentoCompra.RECEBIDO]
+    return {
+        "documentos": len(docs),
+        "itens": len(itens),
+        "pct_itens_sem_correcao": _pct(sum(1 for i in lidos if not i.corrigido), len(lidos)),
+        "itens_digitados": len(itens) - len(lidos),
+        "pct_itens_vinculo_automatico": _pct(sum(1 for i in itens if i.vinculo_tipo in ("memorizado", "ean", "similaridade")),
+                                             len(itens)),
+        "tempo_medio_ms": _media([d.processamento_ms for d in processadas if d.processamento_ms]),
+        "pct_sem_intervencao": _pct(sum(1 for d in processadas if not d.intervencoes_humanas
+                                        and d.status != StatusDocumentoCompra.ERRO_LEITURA), len(processadas)),
+        "excecoes": len(excecoes),
+        "em_conferencia": len(abertos),
     }
 
 

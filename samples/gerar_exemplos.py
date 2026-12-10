@@ -27,3 +27,18 @@ exemplos = {
 for nome, conteudo in exemplos.items():
     (destino / nome).write_bytes(conteudo)
     print("gerado", destino / nome)
+
+# Notinhas fotografadas (OCR Fiscal): importe pela tela "Importar notinha".
+from tests.notinha_factory import Notinha, dividir, foto, renderizar  # noqa: E402
+
+fotos = Path(__file__).parent / "notinhas"
+fotos.mkdir(exist_ok=True)
+n = Notinha(descontos_item={2: "1.00"})
+(fotos / "01_nfce_inclinada.jpg").write_bytes(foto(renderizar(n), angulo=6))
+(fotos / "02_nfce_sombra_desfoque.jpg").write_bytes(
+    foto(renderizar(Notinha(numero="2002", cnf="20022002")), angulo=-4, sombra=True, desfoque=3, ruido=6, contraste=0.7))
+for i, parte in enumerate(dividir(renderizar(Notinha(numero="3003", cnf="30033003")), 2, sobreposicao=60), start=1):
+    (fotos / f"03_nfce_comprida_parte{i}.jpg").write_bytes(foto(parte, angulo=2))
+(fotos / "04_comprovante_nao_fiscal.jpg").write_bytes(foto(renderizar(Notinha(
+    fiscal=False, itens=[("1", "PAO FRANCES KG", "2.000", "KG", "14.90")])), angulo=3))
+print("geradas fotos de notinhas em", fotos)

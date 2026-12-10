@@ -426,7 +426,8 @@ class Intervencao(Base):
     __tablename__ = "intervencoes"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    nota_id: Mapped[int] = mapped_column(ForeignKey("notas_fiscais.id"), index=True)
+    nota_id: Mapped[int | None] = mapped_column(ForeignKey("notas_fiscais.id"), index=True)
+    documento_compra_id: Mapped[int | None] = mapped_column(ForeignKey("documentos_compra.id"), index=True)
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     tipo: Mapped[str] = mapped_column(String(40), index=True)  # ver app/agente/intervencoes.py
     detalhe: Mapped[str | None] = mapped_column(String(300))
@@ -460,13 +461,19 @@ class StatusLancamento(str, enum.Enum):
 
 
 class LancamentoAsura(Base):
-    """Entrada da nota no Asura. Uma por nota (idempotência pela chave de acesso)."""
+    """Entrada no Asura de uma NF-e (XML) ou de uma notinha (OCR). Uma por documento.
+
+    `referencia` é a chave de idempotência: a chave de acesso quando existe,
+    senão "notinha:<id>".
+    """
 
     __tablename__ = "lancamentos_asura"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    nota_id: Mapped[int] = mapped_column(ForeignKey("notas_fiscais.id"), unique=True)
-    chave_acesso: Mapped[str] = mapped_column(String(44), unique=True)
+    nota_id: Mapped[int | None] = mapped_column(ForeignKey("notas_fiscais.id"), unique=True)
+    documento_compra_id: Mapped[int | None] = mapped_column(ForeignKey("documentos_compra.id"), unique=True)
+    referencia: Mapped[str] = mapped_column(String(60), unique=True)
+    chave_acesso: Mapped[str | None] = mapped_column(String(44), unique=True)
     status: Mapped[StatusLancamento] = mapped_column(
         Enum(StatusLancamento, native_enum=False, length=20), default=StatusLancamento.PENDENTE, index=True
     )
@@ -479,4 +486,249 @@ class LancamentoAsura(Base):
     ultima_tentativa_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     concluido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    nota: Mapped[NotaFiscal] = relationship(back_populates="lancamento")
+    nota: Mapped[NotaFiscal | None] = relationship(back_populates="lancamento")
+    documento_compra: Mapped[DocumentoCompra | None] = relationship(back_populates="lancamento")
+
+
+# ====================================================================== OCR Fiscal (notinhas)
+class TipoDocumentoCompra(str, enum.Enum):
+    NFCE = "nfce"  # NFC-e (modelo 65): documento fiscal, tem chave/QR Code
+    NFE = "nfe"  # DANFE de NF-e (modelo 55) fotografado
+    CUPOM_SAT = "cupom_sat"  # CF-e SAT (SP): documento fiscal com chave de 44 posições
+    COMPROVANTE = "comprovante"  # comprovante comercial/recibo: NÃO é documento fiscal
+    INDEFINIDO = "indefinido"
+
+
+TIPO_DOCUMENTO_LABEL = {
+    TipoDocumentoCompra.NFCE: "NFC-e (fiscal)",
+    TipoDocumentoCompra.NFE: "DANFE NF-e (fiscal)",
+    TipoDocumentoCompra.CUPOM_SAT: "CF-e SAT (fiscal)",
+    TipoDocumentoCompra.COMPROVANTE: "Comprovante comercial (não fiscal)",
+    TipoDocumentoCompra.INDEFINIDO: "Não identificado",
+}
+
+
+class StatusDocumentoCompra(str, enum.Enum):
+    RECEBIDO = "recebido"  # imagens guardadas, leitura ainda não feita
+    ERRO_LEITURA = "erro_leitura"  # OCR não conseguiu ler: exceção
+    EM_CONFERENCIA = "em_conferencia"  # dados extraídos; BPO confere/corrige
+    AGUARDANDO_RESTAURANTE = "aguardando_restaurante"  # aprovação 1
+    AGUARDANDO_BPO = "aguardando_bpo"  # aprovação 2
+    APROVADO = "aprovado"
+    LIBERADO = "liberado"  # na fila do agente para entrada no Asura
+    LANCADO = "lancado"
+    RECUSADO = "recusado"
+
+
+STATUS_DOCUMENTO_LABEL = {
+    StatusDocumentoCompra.RECEBIDO: "Recebido",
+    StatusDocumentoCompra.ERRO_LEITURA: "Erro de leitura",
+    StatusDocumentoCompra.EM_CONFERENCIA: "Em conferência",
+    StatusDocumentoCompra.AGUARDANDO_RESTAURANTE: "Aguardando restaurante",
+    StatusDocumentoCompra.AGUARDANDO_BPO: "Aguardando BPO",
+    StatusDocumentoCompra.APROVADO: "Aprovado",
+    StatusDocumentoCompra.LIBERADO: "Liberado para o Asura",
+    StatusDocumentoCompra.LANCADO: "Lançado no Asura",
+    StatusDocumentoCompra.RECUSADO: "Recusado",
+}
+
+
+class DocumentoCompra(Base):
+    """Notinha de compra fotografada (cupom, NFC-e, comprovante) e seu ciclo de aprovação."""
+
+    __tablename__ = "documentos_compra"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    restaurante_id: Mapped[int] = mapped_column(ForeignKey("restaurantes.id"), index=True)
+    status: Mapped[StatusDocumentoCompra] = mapped_column(
+        Enum(StatusDocumentoCompra, native_enum=False, length=30), default=StatusDocumentoCompra.RECEBIDO, index=True
+    )
+    tipo: Mapped[TipoDocumentoCompra] = mapped_column(
+        Enum(TipoDocumentoCompra, native_enum=False, length=20), default=TipoDocumentoCompra.INDEFINIDO
+    )
+    origem: Mapped[OrigemImportacao] = mapped_column(Enum(OrigemImportacao, native_enum=False, length=20))
+    remetente: Mapped[str | None] = mapped_column(String(300))
+
+    # Cabeçalho extraído (e corrigido)
+    estabelecimento: Mapped[str | None] = mapped_column(String(200))
+    cnpj_emitente: Mapped[str | None] = mapped_column(String(14), index=True)
+    data_emissao: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    numero: Mapped[str | None] = mapped_column(String(20))
+    serie: Mapped[str | None] = mapped_column(String(5))
+    chave_acesso: Mapped[str | None] = mapped_column(String(44), index=True)
+    qrcode: Mapped[str | None] = mapped_column(Text)
+    consumidor_documento: Mapped[str | None] = mapped_column(String(14))  # CNPJ/CPF impresso como consumidor
+    valor_bruto: Mapped[Decimal | None] = mapped_column(Dinheiro)  # "VALOR TOTAL" impresso (antes de descontos)
+    valor_total: Mapped[Decimal | None] = mapped_column(Dinheiro)  # valor final pago impresso ("VALOR A PAGAR")
+    valor_desconto: Mapped[Decimal] = mapped_column(Dinheiro, default=Decimal("0"))
+    valor_acrescimo: Mapped[Decimal] = mapped_column(Dinheiro, default=Decimal("0"))
+    valor_itens: Mapped[Decimal] = mapped_column(Dinheiro, default=Decimal("0"))  # soma calculada dos itens
+
+    # Conferência e validação
+    divergente: Mapped[bool] = mapped_column(Boolean, default=True)
+    divergencias: Mapped[str | None] = mapped_column(Text)  # JSON [str]
+    avisos: Mapped[str | None] = mapped_column(Text)  # JSON [{codigo, nivel, mensagem}]
+    situacao_fiscal: Mapped[SituacaoSefaz | None] = mapped_column(Enum(SituacaoSefaz, native_enum=False, length=20))
+    situacao_fiscal_detalhe: Mapped[str | None] = mapped_column(String(300))
+    nota_fiscal_id: Mapped[int | None] = mapped_column(ForeignKey("notas_fiscais.id"))
+    assinatura: Mapped[str | None] = mapped_column(String(64), index=True)  # CNPJ|data|total: duplicidade
+    duplicado_de_id: Mapped[int | None] = mapped_column(ForeignKey("documentos_compra.id"))
+
+    # OCR
+    texto_ocr: Mapped[str | None] = mapped_column(Text)
+    confianca_ocr: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    processamento_ms: Mapped[int] = mapped_column(Integer, default=0)
+    processado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    intervencoes_humanas: Mapped[int] = mapped_column(Integer, default=0)
+
+    # Aprovações (pessoas diferentes, validado no backend)
+    enviado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, index=True)
+    confirmado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    confirmado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    confirmacao_obs: Mapped[str | None] = mapped_column(Text)
+    confirmacao_ip: Mapped[str | None] = mapped_column(String(64))
+    aprovado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    aprovado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    aprovacao_obs: Mapped[str | None] = mapped_column(Text)
+    recusado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    recusado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    motivo_recusa: Mapped[str | None] = mapped_column(Text)
+    concluido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    restaurante: Mapped[Restaurante] = relationship()
+    paginas: Mapped[list[DocumentoCompraPagina]] = relationship(
+        back_populates="documento", order_by="DocumentoCompraPagina.ordem"
+    )
+    itens: Mapped[list[DocumentoCompraItem]] = relationship(
+        back_populates="documento", order_by="DocumentoCompraItem.ordem", cascade="all, delete-orphan"
+    )
+    lancamento: Mapped[LancamentoAsura | None] = relationship(back_populates="documento_compra", uselist=False)
+    enviado_por: Mapped[Usuario | None] = relationship(foreign_keys=[enviado_por_id])
+    confirmado_por: Mapped[Usuario | None] = relationship(foreign_keys=[confirmado_por_id])
+    aprovado_por: Mapped[Usuario | None] = relationship(foreign_keys=[aprovado_por_id])
+    recusado_por: Mapped[Usuario | None] = relationship(foreign_keys=[recusado_por_id])
+
+    @property
+    def status_label(self) -> str:
+        return STATUS_DOCUMENTO_LABEL.get(self.status, self.status.value)
+
+    @property
+    def tipo_label(self) -> str:
+        return TIPO_DOCUMENTO_LABEL.get(self.tipo, self.tipo.value)
+
+    @property
+    def fiscal(self) -> bool:
+        return self.tipo in (TipoDocumentoCompra.NFCE, TipoDocumentoCompra.NFE, TipoDocumentoCompra.CUPOM_SAT)
+
+
+class DocumentoCompraPagina(Base):
+    """Fotografia/página original. O conteúdo é imutável (trigger no PostgreSQL)."""
+
+    __tablename__ = "documentos_compra_paginas"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    documento_id: Mapped[int] = mapped_column(ForeignKey("documentos_compra.id"), index=True)
+    ordem: Mapped[int] = mapped_column(Integer, default=1)
+    nome_arquivo: Mapped[str] = mapped_column(String(300))
+    mime: Mapped[str] = mapped_column(String(60))
+    sha256: Mapped[str] = mapped_column(String(64), index=True)
+    tamanho_bytes: Mapped[int] = mapped_column(Integer)
+    conteudo: Mapped[bytes] = mapped_column(LargeBinary)
+    largura: Mapped[int | None] = mapped_column(Integer)
+    altura: Mapped[int | None] = mapped_column(Integer)
+    angulo_correcao: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    qualidade: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))  # 0-100 (nitidez + contraste)
+    texto_ocr: Mapped[str | None] = mapped_column(Text)
+    confianca_ocr: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+    documento: Mapped[DocumentoCompra] = relationship(back_populates="paginas")
+
+
+class DocumentoCompraItem(Base):
+    __tablename__ = "documentos_compra_itens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    documento_id: Mapped[int] = mapped_column(ForeignKey("documentos_compra.id", ondelete="CASCADE"), index=True)
+    ordem: Mapped[int] = mapped_column(Integer)
+    codigo: Mapped[str | None] = mapped_column(String(60))
+    ean: Mapped[str | None] = mapped_column(String(14))
+    descricao_ocr: Mapped[str | None] = mapped_column(String(300))  # como o OCR leu
+    descricao: Mapped[str] = mapped_column(String(300))  # após correção humana, se houver
+    quantidade: Mapped[Decimal] = mapped_column(Quantidade, default=Decimal("1"))
+    unidade: Mapped[str] = mapped_column(String(6), default="UN")
+    valor_unitario: Mapped[Decimal] = mapped_column(ValorUnitario, default=Decimal("0"))
+    valor_desconto: Mapped[Decimal] = mapped_column(Dinheiro, default=Decimal("0"))
+    valor_total: Mapped[Decimal] = mapped_column(Dinheiro, default=Decimal("0"))
+    confianca: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    corrigido: Mapped[bool] = mapped_column(Boolean, default=False)  # alguém alterou o que o OCR leu
+    # Vínculo com o produto do Asura
+    produto_id: Mapped[int | None] = mapped_column(ForeignKey("produtos_asura.id"))
+    fator_conversao: Mapped[Decimal | None] = mapped_column(Numeric(15, 6))
+    vinculo_tipo: Mapped[str | None] = mapped_column(String(30))  # ver app/produtos/correspondencia.py
+    vinculo_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 3))
+    sugestoes: Mapped[str | None] = mapped_column(Text)  # JSON [{produto_id, descricao, score}]
+
+    documento: Mapped[DocumentoCompra] = relationship(back_populates="itens")
+    produto: Mapped[ProdutoAsura | None] = relationship()
+
+
+# ====================================================================== Produtos (cadastro inteligente)
+class SituacaoProduto(str, enum.Enum):
+    ATIVO = "ativo"  # existe no Asura (catálogo importado)
+    PENDENTE_APROVACAO = "pendente_aprovacao"  # cadastro novo solicitado
+    APROVADO_SEM_CODIGO = "aprovado_sem_codigo"  # aprovado; falta cadastrar no Asura e informar o código
+    RECUSADO = "recusado"
+    INATIVO = "inativo"
+
+
+class ProdutoAsura(Base):
+    """Produto do Asura (espelho local do catálogo) ou cadastro novo solicitado."""
+
+    __tablename__ = "produtos_asura"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    codigo: Mapped[str | None] = mapped_column(String(60), unique=True)  # código no Asura
+    descricao: Mapped[str] = mapped_column(String(300))
+    descricao_normalizada: Mapped[str] = mapped_column(String(300), index=True)
+    unidade: Mapped[str] = mapped_column(String(10), default="UN")
+    ean: Mapped[str | None] = mapped_column(String(14), index=True)
+    situacao: Mapped[SituacaoProduto] = mapped_column(
+        Enum(SituacaoProduto, native_enum=False, length=30), default=SituacaoProduto.ATIVO, index=True
+    )
+    origem: Mapped[str] = mapped_column(String(30), default="catalogo_asura")
+    solicitado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    decidido_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    decidido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    observacao: Mapped[str | None] = mapped_column(Text)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    atualizado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class VinculoProduto(Base):
+    """Relacionamento aprovado: texto do fornecedor -> produto do Asura (memorizado).
+
+    `fornecedor_cnpj` vazio = vale para qualquer fornecedor (ex.: notinhas de
+    supermercado sem cadastro). O agente reaplica automaticamente nas próximas compras.
+    """
+
+    __tablename__ = "vinculos_produto"
+    __table_args__ = (UniqueConstraint("fornecedor_cnpj", "texto_normalizado", name="uq_vinculo_texto"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    fornecedor_cnpj: Mapped[str] = mapped_column(String(14), default="", index=True)
+    texto_normalizado: Mapped[str] = mapped_column(String(300))
+    codigo_fornecedor: Mapped[str | None] = mapped_column(String(60))
+    descricao_exemplo: Mapped[str] = mapped_column(String(300))
+    produto_id: Mapped[int] = mapped_column(ForeignKey("produtos_asura.id"), index=True)
+    unidade_origem: Mapped[str | None] = mapped_column(String(10))
+    fator_conversao: Mapped[Decimal] = mapped_column(Numeric(15, 6), default=Decimal("1"))
+    aprovado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    aprovado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    usos: Mapped[int] = mapped_column(Integer, default=0)
+    ultimo_uso_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    produto: Mapped[ProdutoAsura] = relationship()
+    aprovado_por: Mapped[Usuario | None] = relationship()

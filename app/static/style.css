@@ -91,3 +91,25 @@ textarea:focus{outline:2px solid #bcd9ee;border-color:var(--azul2)}
 .kpis{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
 .definicoes summary{cursor:pointer;font-weight:600}.definicoes ul{margin:10px 0 0;padding-left:18px;font-size:14px;line-height:1.6;color:var(--suave)}
 code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:#eef2f6;padding:1px 5px;border-radius:4px}
+/* OCR Fiscal — notinhas */
+.grade-notinha{display:grid;grid-template-columns:minmax(260px,360px) minmax(0,1fr);gap:20px;align-items:start}
+.imagens{position:sticky;top:80px;max-height:calc(100vh - 100px);overflow:auto}
+.imagens figure{margin:0 0 14px}.imagens img{width:100%;border:1px solid var(--borda);border-radius:8px;background:#fafafa}
+.imagens figcaption{font-size:12px;color:var(--suave);margin-top:4px}
+.texto-ocr{white-space:pre-wrap;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;max-height:300px;overflow:auto;background:#f6f8fa;padding:8px;border-radius:6px}
+.etapas{display:flex;gap:6px;list-style:none;padding:0;margin:12px 0 0;flex-wrap:wrap}
+.etapas li{padding:4px 10px;border-radius:14px;font-size:12px;background:#eef2f6;color:var(--suave)}
+.etapas li.feita{background:#e2f5ed;color:#137a52}.etapas li.atual{background:var(--azul2);color:#fff;font-weight:600}
+.itens-editaveis input{padding:5px 6px;font-size:13px}.itens-editaveis input.num{text-align:right;width:90px}
+.itens-editaveis td small{display:block;color:var(--suave);font-size:11px}
+input.curto{width:80px}.itens-editaveis tr.corrigido{background:#fffbea}.itens-editaveis tr.novo{background:#f6f8fa}
+.form-grade label.largo{grid-column:span 2}
+.form-vinculo{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.form-vinculo select{max-width:280px;font-size:13px;padding:5px}
+.form-vinculo input{padding:5px 6px;font-size:13px}
+label.check{display:inline-flex;gap:6px;align-items:center;margin:0 12px 8px 0;color:var(--texto)}label.check input{width:auto;margin:0}
+.confirmacao{margin-top:14px;padding-top:12px;border-top:1px solid var(--borda)}.confirmacao fieldset{border:0;padding:0;margin:0 0 10px}
+.confirmacao legend{font-weight:600;margin-bottom:6px}
+.st-doc-recebido,.st-doc-em_conferencia{background:#e6f0f8;color:var(--azul2)}.st-doc-erro_leitura,.st-doc-recusado{background:#fbe0e2;color:#a3222a}
+.st-doc-aguardando_restaurante,.st-doc-aguardando_bpo{background:#fdf2dc;color:#94650a}.st-doc-aprovado,.st-doc-liberado,.st-doc-lancado{background:#e2f5ed;color:#137a52}
+@media (max-width:1000px){.grade-notinha{grid-template-columns:1fr}.imagens{position:static;max-height:none}.form-grade label.largo{grid-column:auto}}
+.itens-editaveis td:nth-child(2) input{min-width:230px}.itens-editaveis input.num{width:78px}.itens-editaveis input.curto{width:56px}

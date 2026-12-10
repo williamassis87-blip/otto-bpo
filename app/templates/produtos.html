@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block cabecalho %}Produtos (Asura){% endblock %}
+{% block conteudo %}
+{% if aviso %}<div class="alerta {{ aviso[0] }}">{{ aviso[1] }}</div>{% endif %}
+
+<section class="grade-2">
+  <div class="painel">
+    <h2>Catálogo do Asura ({{ total }} produtos)</h2>
+    {% if pode_gerir %}
+    <form method="post" action="/produtos/catalogo" enctype="multipart/form-data" class="form-linha">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="file" name="arquivo" accept=".csv,text/csv" required>
+      <button class="btn">Importar CSV do Asura</button>
+    </form>
+    <p class="nota-info">Exporte a lista de produtos do Asura em CSV com as colunas <code>codigo;descricao;unidade;ean</code>.
+      Produtos existentes (mesmo código) são atualizados; nada é apagado.</p>
+    {% endif %}
+    <form method="get" class="filtros"><input type="search" name="q" value="{{ q }}" placeholder="Descrição, código ou EAN"><button class="btn">Buscar</button></form>
+  </div>
+  <div class="painel">
+    <h2>Cadastros novos aguardando decisão</h2>
+    <table><tbody>
+    {% for p in pendentes %}
+      <tr><td><strong>{{ p.descricao }}</strong> <small>{{ p.unidade }}{% if p.ean %} · EAN {{ p.ean }}{% endif %}</small><br>
+        <span class="selo medio">{{ p.situacao.value|replace('_', ' ') }}</span> <small>{{ p.observacao or '' }}</small></td>
+        <td>{% if pode_gerir %}<form method="post" action="/produtos/{{ p.id }}/decidir" class="form-linha">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input name="codigo" placeholder="código no Asura" class="curto">
+          <button class="btn pequeno primario" name="decisao" value="aprovar">Aprovar</button>
+          {% if p.situacao.value == 'pendente_aprovacao' %}<button class="btn pequeno" name="decisao" value="recusar">Recusar</button>{% endif %}
+        </form>{% endif %}</td></tr>
+    {% else %}<tr><td class="vazio">Nenhum cadastro pendente.</td></tr>{% endfor %}
+    </tbody></table>
+    <p class="nota-info">Quem solicitou não pode aprovar. Aprovado sem código fica aguardando o cadastro no Asura; a notinha só é lançada com o código informado.</p>
+  </div>
+</section>
+
+<section class="painel">
+  <h2>Produtos{% if q %} — “{{ q }}”{% endif %}</h2>
+  <div class="tabela-rolagem"><table><thead><tr><th>Código</th><th>Descrição</th><th>Un.</th><th>EAN</th></tr></thead><tbody>
+  {% for p in ativos %}<tr><td class="mono">{{ p.codigo }}</td><td>{{ p.descricao }}</td><td>{{ p.unidade }}</td><td class="mono">{{ p.ean or '—' }}</td></tr>
+  {% else %}<tr><td colspan="4" class="vazio">Nenhum produto. Importe o catálogo do Asura.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="painel">
+  <h2>Relacionamentos memorizados (mais usados)</h2>
+  <div class="tabela-rolagem"><table><thead><tr><th>Texto na nota</th><th>Fornecedor</th><th>Produto Asura</th><th class="num">Fator</th><th class="num">Usos</th><th>Aprovado por</th></tr></thead><tbody>
+  {% for v in vinculos %}<tr><td>{{ v.descricao_exemplo }}</td><td>{{ v.fornecedor_cnpj|documento if v.fornecedor_cnpj else 'qualquer' }}</td>
+    <td>{{ v.produto.codigo or '—' }} · {{ v.produto.descricao }}</td><td class="num">{{ v.fator_conversao|numero(6) }}</td><td class="num">{{ v.usos }}</td>
+    <td>{{ v.aprovado_por.nome if v.aprovado_por else '—' }} <small>{{ v.aprovado_em|data_hora }}</small></td></tr>
+  {% else %}<tr><td colspan="6" class="vazio">Nenhum relacionamento memorizado ainda.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

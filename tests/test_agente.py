@@ -206,7 +206,7 @@ def test_resposta_incerta_nunca_reenvia_sem_reconciliar(db, restaurante, analist
 def test_reconciliacao_automatica_apos_queda(db, restaurante):
     nota = _aprovada(db)
     # simula queda do agente logo depois de gravar ENVIANDO (antes da resposta do Asura)
-    db.add(LancamentoAsura(nota=nota, chave_acesso=nota.chave_acesso, status=StatusLancamento.ENVIANDO, tentativas=1))
+    db.add(LancamentoAsura(nota=nota, referencia=nota.chave_acesso, chave_acesso=nota.chave_acesso, status=StatusLancamento.ENVIANDO, tentativas=1))
     db.commit()
     conector = ConectorDeTeste(consulta=RetornoAsura(ResultadoEnvio.SUCESSO, protocolo="ASU-77"))
     r = asura.executar_lancamentos(db, conector)
@@ -214,7 +214,7 @@ def test_reconciliacao_automatica_apos_queda(db, restaurante):
     assert nota.status == StatusNota.LANCADA and nota.lancamento.protocolo == "ASU-77"
 
     outra = _aprovada(db, numero="2", cnf="22222222")
-    db.add(LancamentoAsura(nota=outra, chave_acesso=outra.chave_acesso, status=StatusLancamento.ENVIANDO, tentativas=1))
+    db.add(LancamentoAsura(nota=outra, referencia=outra.chave_acesso, chave_acesso=outra.chave_acesso, status=StatusLancamento.ENVIANDO, tentativas=1))
     db.commit()
     conector = ConectorDeTeste(SUCESSO, consulta=RetornoAsura(ResultadoEnvio.NAO_ENVIADO))
     asura.executar_lancamentos(db, conector)

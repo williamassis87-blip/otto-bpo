@@ -22,6 +22,16 @@ da aprovação do BPO. Tudo o que não depende do Asura já está pronto em
 - **Escala**: cada nota é travada com `FOR UPDATE SKIP LOCKED`, então vários agentes
   podem lançar em paralelo sem pegar a mesma nota.
 
+As **notinhas** (OCR Fiscal) usam a mesma esteira: depois das duas aprovações, "Liberar lançamento" cria o
+lançamento (`referencia` = chave de acesso ou `notinha:<id>`) e o agente envia. O `DocumentoEntrada` traz
+`origem="notinha_ocr"`, o tipo do documento (fiscal ou comprovante), o código do produto do Asura e o fator de
+conversão de cada item, e o hash das fotos que comprovam a compra.
+
+**Consultas de cadastro** (`consultar_fornecedores`, `consultar_produtos`, `consultar_unidades`) fazem parte da
+interface do conector. Enquanto não houver conector oficial, o catálogo de produtos entra pela exportação CSV do
+Asura (tela Produtos), que é a alternativa homologável disponível. Uma busca pública (dez/2026) não encontrou
+documentação da API do Asura/Colibri; ela precisa ser pedida ao Colibri.
+
 **Falta uma peça:** a classe que implementa `ConectorAsura` (`lancar` e
 `consultar_por_chave`) para a forma de integração escolhida. Enquanto ela não existe,
 `conector_padrao()` devolve `None`: a etapa `lancar_asura` aparece como "pulada" no

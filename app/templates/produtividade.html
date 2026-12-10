@@ -31,6 +31,7 @@
     <h2>Onde está cada nota agora</h2>
     <table><tbody>
       <tr><td>Exceções (quarentena)</td><td class="num"><a href="/conferencia">{{ m.pendencias.quarentena }}</a></td><td><span class="selo critico">pessoa</span></td></tr>
+      <tr><td>Notinhas ilegíveis, com diferença de valor ou produto sem vínculo</td><td class="num"><a href="/notinhas?status=em_conferencia">{{ m.pendencias.notinhas_com_excecao }}</a></td><td><span class="selo critico">pessoa</span></td></tr>
       <tr><td>Lançamentos rejeitados ou incertos no Asura</td><td class="num">{{ m.pendencias.lancamentos_com_problema }}</td><td><span class="selo critico">pessoa</span></td></tr>
       <tr><td>Aguardando confirmação do restaurante</td><td class="num"><a href="/notas?status=aguardando_restaurante">{{ m.pendencias.aguardando_restaurante }}</a></td><td><span class="selo medio">aprovação obrigatória</span></td></tr>
       <tr><td>Aguardando aprovação do BPO</td><td class="num"><a href="/notas?status=aguardando_bpo">{{ m.pendencias.aguardando_bpo }}</a></td><td><span class="selo medio">aprovação obrigatória</span></td></tr>
@@ -48,6 +49,18 @@
       <tr><td><small>Duplicados recusados (não é erro)</small></td><td class="num"><small>{{ m.erros.duplicados }}</small></td></tr>
     </tbody></table>
   </div>
+</section>
+
+{% set n = m.notinhas %}
+<section class="painel">
+  <h2>Notinhas fotografadas (OCR Fiscal)</h2>
+  <section class="cards kpis">
+    <a class="card" href="/notinhas"><span>Notinhas no período</span><strong>{{ n.documentos }}</strong><small>{{ n.itens }} item(ns) · {{ n.itens_digitados }} digitado(s) à mão</small></a>
+    <div class="card ok"><span>Itens lidos sem correção</span><strong>{{ (n.pct_itens_sem_correcao|numero(1)) ~ '%' if n.pct_itens_sem_correcao is not none else '—' }}</strong><small>precisão do OCR na prática</small></div>
+    <div class="card ok"><span>Itens vinculados sozinhos ao Asura</span><strong>{{ (n.pct_itens_vinculo_automatico|numero(1)) ~ '%' if n.pct_itens_vinculo_automatico is not none else '—' }}</strong><small>memorizado, EAN ou similaridade segura</small></div>
+    <div class="card"><span>Tempo médio de leitura</span><strong>{{ (n.tempo_medio_ms|numero(0)) ~ ' ms' if n.tempo_medio_ms is not none else '—' }}</strong><small>{{ (n.pct_sem_intervencao|numero(1)) ~ '% sem intervenção' if n.pct_sem_intervencao is not none else '' }}</small></div>
+    <a class="card {{ 'perigo' if n.excecoes else 'ok' }}" href="/notinhas?status=em_conferencia"><span>Notinhas com exceção</span><strong>{{ n.excecoes }}</strong><small>{{ n.em_conferencia }} em conferência</small></a>
+  </section>
 </section>
 
 <section class="grade-2">

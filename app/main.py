@@ -10,7 +10,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.auth import AcessoNegado, CsrfInvalido, LoginNecessario
 from app.config import settings
-from app.routers import api, web
+from app.routers import api, notinhas, web
 
 
 def _eh_api(request: Request) -> bool:
@@ -72,6 +72,7 @@ def create_app(secret_key: str | None = None, cookie_secure: bool | None = None)
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
     app.include_router(api.router)
     app.include_router(web.router)
+    app.include_router(notinhas.router)
     return app
 
 # Execução: uvicorn app.main:create_app --factory

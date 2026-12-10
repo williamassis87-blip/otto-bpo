@@ -45,10 +45,11 @@ MENU = [
     ("dashboard", "Dashboard", "/", None, None),
     ("importar", "Importar XML", "/importar", GESTAO, None),
     ("fila", "Fila de notas", "/notas", None, None),
+    ("notinhas", "Importar notinha", "/notinhas", None, None),
     ("conferencia", "Conferência fiscal", "/conferencia", LEITURA_AMPLA, None),
     ("aprovacoes", "Aprovações", "/em-breve/aprovacoes", None, 4),
     ("fornecedores", "Fornecedores", "/fornecedores", LEITURA_AMPLA, None),
-    ("produtos", "Produtos", "/em-breve/produtos", LEITURA_AMPLA, 5),
+    ("produtos", "Produtos", "/produtos", LEITURA_AMPLA, None),
     ("restaurantes", "Restaurantes", "/restaurantes", LEITURA_AMPLA, None),
     ("produtividade", "Produtividade", "/produtividade", LEITURA_AMPLA, None),
     ("relatorios", "Relatórios", "/em-breve/relatorios", LEITURA_AMPLA, 7),
@@ -57,7 +58,6 @@ MENU = [
 ]
 FASES = {
     "aprovacoes": (4, "Confirmação do restaurante e dupla aprovação independente."),
-    "produtos": (5, "Cadastro inteligente: relacionamento XML x produto Asura e conversão de unidades."),
     "relatorios": (7, "Relatórios gerenciais e exportações."),
 }
 

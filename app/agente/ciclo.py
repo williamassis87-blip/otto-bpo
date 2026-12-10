@@ -5,6 +5,7 @@ A cada ciclo o agente executa, em ordem, todas as etapas automáticas:
 1. coletar_pasta     importa XML/ZIP da pasta monitorada
 2. coletar_email     importa anexos da caixa IMAP
 3. analisar          passa pelo BPO Guard notas ainda não analisadas
+3b. notinhas         OCR das notinhas recebidas por canais automáticos; revincula itens pendentes
 4. consultar_sefaz   situação oficial das notas não verificadas (exige certificado A1)
 5. lancar_asura      entrada no Asura das notas APROVADAS (exige conector; ver app/integracoes/asura.py)
 
@@ -127,9 +128,13 @@ def etapa_consultar_sefaz(db: Session, cfg: Configuracao) -> ResultadoEtapa:
 def etapa_lancar_asura(db: Session, cfg: Configuracao) -> ResultadoEtapa:
     r = ResultadoEtapa("lancar_asura")
     if cfg.conector_asura is None:
+        from app.models import DocumentoCompra, StatusDocumentoCompra
+
         aguardando = db.execute(select(NotaFiscal.id).where(NotaFiscal.status == StatusNota.APROVADA)).all()
+        aguardando += db.execute(select(DocumentoCompra.id).where(
+            DocumentoCompra.status == StatusDocumentoCompra.LIBERADO)).all()
         r.pulada = True
-        r.mensagem = f"conector Asura não configurado ({len(aguardando)} nota(s) aprovada(s) aguardando)"
+        r.mensagem = f"conector Asura não configurado ({len(aguardando)} documento(s) aprovado(s) aguardando)"
         return r
     res = asura.executar_lancamentos(db, cfg.conector_asura, cfg.limite_lancamentos)
     r.processados, r.erros = res.processadas, res.erros
@@ -138,8 +143,47 @@ def etapa_lancar_asura(db: Session, cfg: Configuracao) -> ResultadoEtapa:
     return r
 
 
+def etapa_notinhas(db: Session, cfg: Configuracao) -> ResultadoEtapa:
+    """Lê notinhas recebidas por canais automáticos e tenta vincular itens ainda sem produto
+    (o catálogo ou os vínculos memorizados podem ter mudado desde a última vez)."""
+    from app.models import DocumentoCompra, StatusDocumentoCompra
+    from app.notinhas import servico as notinhas
+    from app.ocr.motor import disponivel
+
+    r = ResultadoEtapa("notinhas")
+    if not disponivel():
+        r.pulada, r.mensagem = True, "Tesseract não instalado"
+        return r
+    recebidas = db.execute(select(DocumentoCompra.id).where(DocumentoCompra.status == StatusDocumentoCompra.RECEBIDO)
+                           .order_by(DocumentoCompra.id).limit(50)).scalars().all()
+    for did in recebidas:
+        doc = db.get(DocumentoCompra, did)
+        try:
+            notinhas.processar(db, doc, cliente_sefaz=cfg.cliente_sefaz)
+            db.commit()
+            r.processados += 1
+        except Exception as exc:  # noqa: BLE001
+            db.rollback()
+            log.exception("Notinha %s falhou", did)
+            r.erros += 1
+            r.mensagem = f"notinha {did}: {exc}"[:200]
+    revinculados = 0
+    pendentes = db.execute(select(DocumentoCompra).where(DocumentoCompra.status == StatusDocumentoCompra.EM_CONFERENCIA)
+                           .limit(200)).scalars().all()
+    for doc in pendentes:
+        if any(not i.produto_id for i in doc.itens):
+            n = notinhas.vincular_produtos(db, doc, somente_pendentes=True)
+            if n:
+                notinhas.validar(db, doc)
+                revinculados += n
+    db.commit()
+    r.mensagem = r.mensagem or f"{revinculados} item(ns) vinculado(s) automaticamente"
+    return r
+
+
 ETAPAS: list[Callable[[Session, Configuracao], ResultadoEtapa]] = [
-    etapa_coletar_pasta, etapa_coletar_email, etapa_analisar, etapa_consultar_sefaz, etapa_lancar_asura,
+    etapa_coletar_pasta, etapa_coletar_email, etapa_analisar, etapa_notinhas, etapa_consultar_sefaz,
+    etapa_lancar_asura,
 ]
 
 

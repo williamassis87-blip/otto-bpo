@@ -186,6 +186,15 @@ def autorizador_da_chave(chave: str) -> str:
 
 def url_consulta(chave: str, ambiente: str) -> tuple[str, str]:
     sigla = autorizador_da_chave(chave)
+    if chave[20:22] == "65":
+        # NFC-e tem web services próprios em vários estados; sem endereço conferido, não consulta.
+        url = os.getenv(f"SEFAZ_URL_NFCE_{sigla}")
+        if not url:
+            raise ValueError(f"Endereço do web service de NFC-e ({sigla}) não configurado: defina SEFAZ_URL_NFCE_{sigla} "
+                             "com o endereço oficial do Portal da NFC-e da UF.")
+        return sigla, url
+    if chave[20:22] == "59":
+        raise ValueError("CF-e SAT não é consultado pelo web service da NF-e; consulta oficial ainda não implementada.")
     url = os.getenv(f"SEFAZ_URL_{sigla}") or AUTORIZADORES[sigla][0 if ambiente == "1" else 1]
     return sigla, url
 

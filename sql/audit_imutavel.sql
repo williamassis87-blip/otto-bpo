@@ -39,3 +39,19 @@ DROP TRIGGER IF EXISTS trg_intervencoes_imutavel ON intervencoes;
 CREATE TRIGGER trg_intervencoes_imutavel
     BEFORE UPDATE OR DELETE ON intervencoes
     FOR EACH ROW EXECUTE FUNCTION bpo_bloquear_alteracao();
+
+-- OCR Fiscal: fotos originais das notinhas (conteúdo imutável; demais colunas, como o texto do OCR, podem ser refeitas).
+CREATE OR REPLACE FUNCTION bpo_bloquear_troca_de_imagem() RETURNS trigger AS $$
+BEGIN
+    IF TG_OP = 'DELETE' OR NEW.conteudo IS DISTINCT FROM OLD.conteudo OR NEW.sha256 IS DISTINCT FROM OLD.sha256 THEN
+        RAISE EXCEPTION 'Tabela % é somente inclusão: % não permitido.', TG_TABLE_NAME, TG_OP
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_paginas_compra_imutavel ON documentos_compra_paginas;
+CREATE TRIGGER trg_paginas_compra_imutavel
+    BEFORE UPDATE OR DELETE ON documentos_compra_paginas
+    FOR EACH ROW EXECUTE FUNCTION bpo_bloquear_troca_de_imagem();

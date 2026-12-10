@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block cabecalho %}Notinha #{{ doc.id }} · {{ doc.restaurante.nome }}{% endblock %}
+{% block conteudo %}
+{% if aviso %}<div class="alerta {{ aviso[0] }}">{{ aviso[1] }}</div>{% endif %}
+
+{% set etapas = [('em_conferencia', 'Conferência'), ('aguardando_restaurante', 'Restaurante'), ('aguardando_bpo', 'BPO'), ('aprovado', 'Aprovada'), ('liberado', 'Liberada'), ('lancado', 'Lançada')] %}
+{% set ordem = ['recebido', 'erro_leitura', 'em_conferencia', 'aguardando_restaurante', 'aguardando_bpo', 'aprovado', 'liberado', 'lancado'] %}
+<section class="painel cabecalho-nota">
+  <div><span class="status st-doc-{{ doc.status.value }}">{{ doc.status_label }}</span>
+    <span class="selo {{ 'baixo' if doc.fiscal else 'medio' }}">{{ doc.tipo_label }}</span>
+    {% if doc.confianca_ocr is not none %}<span class="selo">leitura {{ doc.confianca_ocr|numero(1) }}%</span>{% endif %}
+    {% if doc.processamento_ms %}<span class="selo">{{ doc.processamento_ms }} ms</span>{% endif %}</div>
+  {% if doc.status.value != 'recusado' %}
+  <ol class="etapas">{% for chave, rotulo in etapas %}
+    <li class="{{ 'feita' if doc.status.value in ordem and ordem.index(doc.status.value) > ordem.index(chave) else 'atual' if doc.status.value == chave or (chave == 'em_conferencia' and doc.status.value in ('recebido', 'erro_leitura')) }}">{{ rotulo }}</li>{% endfor %}</ol>
+  {% else %}<p class="alerta erro">Recusada{% if doc.recusado_por %} por {{ doc.recusado_por.nome }}{% endif %} em {{ doc.recusado_em|data_hora }}: {{ doc.motivo_recusa }}</p>{% endif %}
+</section>
+
+{% if divergencias %}<div class="alerta erro"><strong>Diferença de valores — a aprovação fica bloqueada até a correção:</strong>
+  <ul>{% for d in divergencias %}<li>{{ d }}</li>{% endfor %}</ul></div>{% endif %}
+{% if avisos %}<section class="painel">
+  <h2>Validação fiscal e antifraude</h2>
+  <ul class="ocorrencias">{% for a in avisos %}<li><span class="selo {{ 'critico' if a.nivel == 'bloqueio' else 'medio' if a.nivel == 'ciencia' else '' }}">{{ {'bloqueio': 'bloqueia', 'ciencia': 'exige ciência', 'alerta': 'alerta'}[a.nivel] }}</span> {{ a.mensagem }}</li>{% endfor %}</ul>
+</section>{% endif %}
+
+<div class="grade-notinha">
+  <aside class="painel imagens">
+    <h2>3. Imagem original</h2>
+    {% for p in doc.paginas %}
+      <figure><a href="/notinhas/{{ doc.id }}/paginas/{{ p.id }}" target="_blank" rel="noopener"><img src="/notinhas/{{ doc.id }}/paginas/{{ p.id }}" alt="Página {{ p.ordem }} da notinha"></a>
+        <figcaption>{{ p.ordem }}. {{ p.nome_arquivo }}{% if p.qualidade is not none %} · qualidade {{ p.qualidade|numero(0) }}/100 · inclinação corrigida {{ p.angulo_correcao|numero(1) }}°{% endif %}</figcaption></figure>
+    {% endfor %}
+    <details><summary>Texto lido (OCR)</summary><pre class="texto-ocr">{{ doc.texto_ocr or '—' }}</pre></details>
+  </aside>
+
+  <div class="dados">
+    <section class="painel">
+      <h2>4. Dados extraídos</h2>
+      {% if pode_conferir and editavel %}
+      <form method="post" action="/notinhas/{{ doc.id }}/cabecalho" class="form-grade">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label>Estabelecimento<input name="estabelecimento" value="{{ doc.estabelecimento or '' }}"></label>
+        <label>CNPJ<input name="cnpj_emitente" value="{{ doc.cnpj_emitente or '' }}" inputmode="numeric"></label>
+        <label>Data e hora<input type="datetime-local" name="data_emissao" value="{{ data_valor }}"></label>
+        <label>Número<input name="numero" value="{{ doc.numero or '' }}"></label>
+        <label class="largo">Chave de acesso<input name="chave_acesso" value="{{ doc.chave_acesso or '' }}" inputmode="numeric" maxlength="54"></label>
+        <label>CNPJ/CPF consumidor<input name="consumidor_documento" value="{{ doc.consumidor_documento or '' }}"></label>
+        <label>Valor total dos itens (impresso)<input name="valor_bruto" value="{{ doc.valor_bruto if doc.valor_bruto is not none else '' }}"></label>
+        <label>Descontos<input name="valor_desconto" value="{{ doc.valor_desconto }}"></label>
+        <label>Acréscimos<input name="valor_acrescimo" value="{{ doc.valor_acrescimo }}"></label>
+        <label>Valor a pagar (impresso)<input name="valor_total" value="{{ doc.valor_total if doc.valor_total is not none else '' }}"></label>
+        <button class="btn">Salvar cabeçalho</button>
+      </form>
+      {% else %}
+      <dl class="totais">
+        <dt>Estabelecimento</dt><dd>{{ doc.estabelecimento or '—' }}</dd><dt>CNPJ</dt><dd>{{ doc.cnpj_emitente|documento }}</dd>
+        <dt>Data</dt><dd>{{ doc.data_emissao|data_hora }}</dd><dt>Número / série</dt><dd>{{ doc.numero or '—' }} / {{ doc.serie or '—' }}</dd>
+        <dt>Chave</dt><dd class="mono">{{ doc.chave_acesso|chave if doc.chave_acesso else '—' }}</dd>
+        <dt>Consumidor</dt><dd>{{ doc.consumidor_documento|documento }}</dd>
+      </dl>
+      {% endif %}
+      <p class="nota-info">Situação fiscal: <strong>{{ doc.situacao_fiscal.value if doc.situacao_fiscal else 'não aplicável' }}</strong>
+        {% if doc.situacao_fiscal_detalhe %}— {{ doc.situacao_fiscal_detalhe }}{% endif %}</p>
+    </section>
+
+    <section class="painel">
+      <h2>5–6. Produtos ({{ doc.itens|length }})</h2>
+      {% if pode_conferir and editavel %}
+      <form method="post" action="/notinhas/{{ doc.id }}/itens" id="form-itens">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="tabela-rolagem"><table class="itens-editaveis"><thead><tr><th>#</th><th>Descrição</th><th class="num">Qtd</th><th>Un.</th><th class="num">Vlr unit.</th><th class="num">Desconto</th><th class="num">Total</th><th>Leitura</th><th>Remover</th></tr></thead><tbody>
+        {% for i in doc.itens %}
+          <tr class="{{ 'corrigido' if i.corrigido }}"><td>{{ i.ordem }}</td>
+            <td><input name="descricao_{{ i.id }}" value="{{ i.descricao }}">{% if i.descricao_ocr and i.descricao_ocr != i.descricao %}<small>lido: {{ i.descricao_ocr }}</small>{% endif %}</td>
+            <td><input class="num calc-qtd" name="quantidade_{{ i.id }}" value="{{ i.quantidade|numero }}"></td>
+            <td><input class="curto" name="unidade_{{ i.id }}" value="{{ i.unidade }}"></td>
+            <td><input class="num calc-vu" name="valor_unitario_{{ i.id }}" value="{{ i.valor_unitario|numero(4, 2) }}"></td>
+            <td><input class="num" name="valor_desconto_{{ i.id }}" value="{{ i.valor_desconto|numero(2, 2) }}"></td>
+            <td><input class="num calc-total" name="valor_total_{{ i.id }}" value="{{ i.valor_total|numero(2, 2) }}"></td>
+            <td><small>{{ i.confianca|numero(0) if i.confianca is not none else 'digitado' }}{{ '%' if i.confianca is not none }}{% if i.corrigido %} · corrigido{% endif %}</small></td>
+            <td><input type="checkbox" name="remover_{{ i.id }}" value="1" aria-label="Remover item {{ i.ordem }}"></td></tr>
+        {% endfor %}
+          <tr class="novo"><td>+</td><td><input name="descricao_novo" placeholder="Item que o OCR não leu"></td>
+            <td><input class="num" name="quantidade_novo" value="1"></td><td><input class="curto" name="unidade_novo" value="UN"></td>
+            <td><input class="num" name="valor_unitario_novo"></td><td><input class="num" name="valor_desconto_novo" value="0"></td>
+            <td><input class="num" name="valor_total_novo"></td><td></td><td></td></tr>
+        </tbody></table></div>
+        <button class="btn">Salvar correções dos itens</button>
+      </form>
+      {% else %}
+      <div class="tabela-rolagem"><table><thead><tr><th>#</th><th>Descrição</th><th class="num">Qtd</th><th>Un.</th><th class="num">Vlr unit.</th><th class="num">Desconto</th><th class="num">Total</th></tr></thead><tbody>
+      {% for i in doc.itens %}<tr><td>{{ i.ordem }}</td><td>{{ i.descricao }}</td><td class="num">{{ i.quantidade|numero }}</td><td>{{ i.unidade }}</td>
+        <td class="num">{{ i.valor_unitario|numero(4, 2) }}</td><td class="num">{{ i.valor_desconto|moeda }}</td><td class="num">{{ i.valor_total|moeda }}</td></tr>{% endfor %}
+      </tbody></table></div>
+      {% endif %}
+    </section>
+
+    <section class="painel">
+      <h2>Relacionamento com produtos do Asura</h2>
+      <div class="tabela-rolagem"><table><thead><tr><th>#</th><th>Na notinha</th><th>Produto no Asura</th><th>Conversão</th>{% if pode_conferir and editavel %}<th>Corrigir / confirmar</th>{% endif %}</tr></thead><tbody>
+      {% for i in doc.itens %}
+        <tr><td>{{ i.ordem }}</td><td>{{ i.descricao }}<br><small>{{ i.unidade }}{% if i.ean %} · EAN {{ i.ean }}{% endif %}</small></td>
+          <td>{% if i.produto %}<strong>{{ i.produto.codigo or 'sem código' }}</strong> {{ i.produto.descricao }}<br>
+              <span class="selo {{ 'baixo' if i.vinculo_tipo in ('memorizado', 'manual', 'ean') else 'medio' }}">{{ {'memorizado': 'memorizado', 'ean': 'EAN', 'similaridade': 'automático', 'manual': 'confirmado'}.get(i.vinculo_tipo, i.vinculo_tipo) }}{% if i.vinculo_score %} {{ (i.vinculo_score * 100)|numero(0) }}%{% endif %}</span>
+              {% if i.produto.situacao.value != 'ativo' %}<span class="selo critico">{{ i.produto.situacao.value }}</span>{% endif %}
+            {% else %}<span class="selo critico">sem produto</span>{% endif %}</td>
+          <td>{% if i.fator_conversao is not none %}× {{ i.fator_conversao|numero(6) }}{% if i.produto %} → {{ (i.quantidade * i.fator_conversao)|numero }} {{ i.produto.unidade }}{% endif %}{% else %}—{% endif %}</td>
+          {% if pode_conferir and editavel %}
+          <td><form method="post" action="/notinhas/{{ doc.id }}/itens/{{ i.id }}/vincular" class="form-vinculo">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <select name="produto_id">
+                {% if not i.produto and not sugestoes[i.id] %}<option value="">— sem sugestão: informe o código —</option>{% endif %}
+                {% if i.produto %}<option value="{{ i.produto.id }}">{{ i.produto.codigo or '—' }} · {{ i.produto.descricao }}</option>{% endif %}
+                {% for s in sugestoes[i.id] if not i.produto or s.produto_id != i.produto.id %}<option value="{{ s.produto_id }}">{{ s.codigo or '—' }} · {{ s.descricao }} ({{ (s.score|float * 100)|round|int }}%)</option>{% endfor %}
+                {% for p in produtos_pendentes %}<option value="{{ p.id }}">[novo] {{ p.descricao }}</option>{% endfor %}
+              </select>
+              <input name="codigo" placeholder="ou código Asura" class="curto">
+              <input name="fator" value="{{ i.fator_conversao|numero(6) if i.fator_conversao is not none else '1' }}" class="curto" aria-label="Fator de conversão">
+              <label class="check"><input type="checkbox" name="memorizar" value="1" checked> memorizar</label>
+              <button class="btn pequeno">{{ 'Confirmar' if i.produto else 'Vincular' }}</button></form>
+            {% if not i.produto %}<details class="oc-form"><summary>Produto não existe no Asura</summary>
+              <form method="post" action="/notinhas/{{ doc.id }}/itens/{{ i.id }}/produto-novo">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input name="descricao" value="{{ i.descricao }}"><input name="unidade" value="{{ i.unidade }}" class="curto">
+                <button class="btn pequeno">Solicitar cadastro (outra pessoa aprova)</button></form></details>{% endif %}
+          </td>{% endif %}</tr>
+      {% endfor %}
+      </tbody></table></div>
+      <p class="nota-info">Vínculo confirmado é memorizado: nas próximas compras o mesmo produto é relacionado sozinho.</p>
+    </section>
+
+    <section class="painel">
+      <h2>7. Conferência dos valores</h2>
+      <dl class="totais">
+        <dt>Soma dos itens (calculada)</dt><dd>{{ doc.valor_itens|moeda }}</dd>
+        <dt>Valor total impresso</dt><dd>{{ doc.valor_bruto|moeda if doc.valor_bruto is not none else '—' }}</dd>
+        <dt>Descontos</dt><dd>− {{ doc.valor_desconto|moeda }}</dd>
+        <dt>Acréscimos</dt><dd>{{ doc.valor_acrescimo|moeda }}</dd>
+        <dt class="total">Valor a pagar impresso</dt><dd class="total">{{ doc.valor_total|moeda if doc.valor_total is not none else '—' }}</dd>
+      </dl>
+      <p>{% if doc.divergente %}<span class="selo critico">❌ não confere</span>{% else %}<span class="selo baixo">✅ confere</span>{% endif %}</p>
+    </section>
+
+    <section class="painel">
+      <h2>8–10. Aprovações e lançamento</h2>
+      <dl class="totais">
+        <dt>Enviada por</dt><dd>{{ doc.enviado_por.nome if doc.enviado_por else doc.origem.value }} em {{ doc.criado_em|data_hora }}</dd>
+        <dt>1ª aprovação (restaurante)</dt><dd>{% if doc.confirmado_por %}{{ doc.confirmado_por.nome }} em {{ doc.confirmado_em|data_hora }}{% if doc.confirmacao_obs %} — “{{ doc.confirmacao_obs }}”{% endif %}{% else %}pendente{% endif %}</dd>
+        <dt>2ª aprovação (BPO)</dt><dd>{% if doc.aprovado_por %}{{ doc.aprovado_por.nome }} em {{ doc.aprovado_em|data_hora }}{% if doc.aprovacao_obs %} — “{{ doc.aprovacao_obs }}”{% endif %}{% else %}pendente{% endif %}</dd>
+        {% if doc.lancamento %}<dt>Asura</dt><dd>{{ doc.lancamento.status.value }}{% if doc.lancamento.protocolo %} · protocolo {{ doc.lancamento.protocolo }}{% endif %}</dd>{% endif %}
+      </dl>
+
+      <div class="acoes-guard">
+        {% if pode_conferir and doc.status.value in ('em_conferencia', 'erro_leitura', 'recebido') and not doc.intervencoes_humanas %}
+        <form method="post" action="/notinhas/{{ doc.id }}/reprocessar"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn">Ler novamente</button></form>
+        {% endif %}
+        {% if pode_conferir and doc.status.value == 'em_conferencia' %}
+        <form method="post" action="/notinhas/{{ doc.id }}/solicitar-confirmacao"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn primario" {{ 'disabled' if doc.divergente }}>8. Solicitar confirmação do restaurante</button></form>
+        {% endif %}
+        {% if pode_conferir and doc.status.value == 'aprovado' %}
+        <form method="post" action="/notinhas/{{ doc.id }}/liberar"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn primario">10. Liberar lançamento no Asura</button></form>
+        {% endif %}
+      </div>
+
+      {% if pode_confirmar %}
+      <form method="post" action="/notinhas/{{ doc.id }}/confirmar" class="confirmacao">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <fieldset><legend>Reconheço esta compra?</legend>
+          <label class="check"><input type="radio" name="reconhece" value="sim" required> Sim</label>
+          <label class="check"><input type="radio" name="reconhece" value="nao"> Não</label></fieldset>
+        <fieldset><legend>Recebi a mercadoria?</legend>
+          <label class="check"><input type="radio" name="recebeu" value="sim" required> Sim</label>
+          <label class="check"><input type="radio" name="recebeu" value="nao"> Não</label></fieldset>
+        <label>Observações<textarea name="observacao" rows="2"></textarea></label>
+        <button class="btn primario">Registrar confirmação</button>
+      </form>
+      {% endif %}
+
+      {% if pode_conferir and doc.status.value == 'aguardando_bpo' %}
+      <form method="post" action="/notinhas/{{ doc.id }}/aprovar" class="confirmacao">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% if impedimentos %}<div class="alerta erro"><strong>Aprovação bloqueada:</strong><ul>{% for p in impedimentos %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+        {% for chave, texto in aceites.items() %}<label class="check"><input type="checkbox" name="aceite" value="{{ chave }}" required> {{ texto }}</label>{% endfor %}
+        <label>Observações da conferência<textarea name="observacao" rows="2"></textarea></label>
+        <button class="btn primario" {{ 'disabled' if impedimentos }}>9. Aprovar (BPO)</button>
+      </form>
+      {% endif %}
+
+      {% if pode_conferir and doc.status.value in ('aguardando_restaurante', 'aguardando_bpo', 'aprovado') %}
+      <details class="oc-form"><summary>Devolver para conferência</summary>
+        <form method="post" action="/notinhas/{{ doc.id }}/devolver"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <textarea name="motivo" required minlength="15" rows="2" placeholder="O que precisa ser corrigido (as aprovações serão refeitas)"></textarea>
+          <button class="btn pequeno">Devolver</button></form></details>
+      {% endif %}
+      {% if pode_conferir and doc.status.value not in ('liberado', 'lancado', 'recusado') %}
+      <details class="oc-form bloqueio"><summary>Recusar notinha</summary>
+        <form method="post" action="/notinhas/{{ doc.id }}/recusar"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <textarea name="motivo" required minlength="15" rows="2" placeholder="Motivo (mín. 15 caracteres)"></textarea>
+          <button class="btn pequeno perigo">Recusar</button></form></details>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

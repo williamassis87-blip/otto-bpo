@@ -10,6 +10,10 @@ substitui a execução manual da entrada de notas de compra. Ele recebe os XMLs 
 lê, identifica fornecedor e restaurante, confere (BPO Guard), relaciona produtos, prepara o
 lançamento e **executa a entrada no Asura** (retaguarda do Colibri) depois das aprovações obrigatórias.
 
+Inclui o **OCR Fiscal** (`app/ocr`, `app/notinhas`, `app/produtos`, `docs/ocr-fiscal.md`): notinhas de
+mercado fotografadas pelos restaurantes viram itens conferidos e vinculados ao catálogo do Asura, com as
+mesmas duas aprovações e a mesma esteira de entrada no Asura.
+
 Pessoas atuam **somente** em: exceções e divergências (quarentena, lançamento rejeitado/incerto,
 vínculo de produto novo), confirmação do restaurante e aprovação do BPO. Todo o resto é do agente.
 Não é um leitor de XML: cada recurso novo deve reduzir trabalho humano e ser medido.
@@ -30,7 +34,8 @@ humana. Toda ação humana sobre uma nota que não seja aprovação obrigatória
 7. Toda ação relevante passa por `app.audit.registrar(...)` **na mesma transação** da ação.
 8. `audit_log`, `xml_arquivos` e `consultas_sefaz` são somente inclusão (trigger em `sql/audit_imutavel.sql` e nas migrações). Não remover.
 9. O status `lancada` só pode ser gravado após retorno de sucesso do Asura (ou confirmação humana registrada de que a entrada existe). Nunca reenviar um lançamento INCERTO sem reconciliar.
-10. `intervencoes` também é somente inclusão (base das métricas).
+10. `intervencoes` também é somente inclusão (base das métricas). Fotos originais das notinhas (`documentos_compra_paginas.conteudo`) são imutáveis.
+11. Foto de comprovante **não** é documento fiscal: sem validação oficial, a aprovação exige ciência explícita do BPO. Diferença de valores bloqueia a aprovação até a correção.
 
 ## Stack e comandos
 
@@ -53,6 +58,7 @@ humana. Toda ação humana sobre uma nota que não seja aprovação obrigatória
 - Regra nova do BPO Guard: função em `app/guard/regras.py` com `@regra(nome, codigos)`, código novo em `app/guard/catalogo.py` (título + `impeditiva`/`superavel`/`so_sistema`), descrição determinística e `referencia` quando houver mais de um achado por código. Ações humanas só por `guard.resolver_ocorrencia`, `guard.liberar_quarentena` e `guard.bloquear_nota` (validam perfil e justificativa no backend).
 - Trabalho do agente: medir `nota.processamento_ms`; falha técnica vai para `ResultadoEtapa.erros` (arquivo inválido não é falha do agente). Etapa sem configuração é `pulada`, nunca simulada.
 - Asura: só por um `ConectorAsura` (`app/integracoes/asura.py`). `lancar` devolve `NAO_ENVIADO` apenas com certeza de que nada chegou; na dúvida, `INDETERMINADO`.
+- OCR: layout novo de cupom = padrão em `app/ocr/leitor.py` + caso em `tests/notinha_factory.py`/`tests/test_ocr.py` (imagens geradas, nunca fotos reais com dados de clientes no repositório). Fluxo das notinhas só por `app/notinhas/servico.py` (valida perfil, segregação e pendências no backend). Testes de fluxo usam `MotorTexto` (dublê de OCR); a leitura real é testada em `test_ocr.py` (exige Tesseract).
 - Dados de exemplo são sempre fictícios.
 
 ## Estado atual
@@ -61,7 +67,8 @@ humana. Toda ação humana sobre uma nota que não seja aprovação obrigatória
 - [x] **Fase 2** — parser NF-e 4.00 seguro, upload único/múltiplo/ZIP, pasta monitorada, e-mail IMAP, API, duplicidade por hash e chave, quarentena preliminar.
 - [x] **Fase 3** — BPO Guard: Alembic, motor de regras plugável, 26 códigos de ocorrência, consulta SEFAZ (cliente oficial pronto, **desligado até instalar o certificado A1 e validar os endereços em homologação** — `docs/sefaz.md`), tela Conferência fiscal com resolução justificada, liberação e bloqueio.
 - [x] **Agente operacional** — ciclo automático (coleta pasta/e-mail, BPO Guard, SEFAZ, entrada no Asura), registro de intervenções, métricas e tela Produtividade, esteira de lançamento idempotente com reconciliação. **Falta o conector concreto do Asura** (depende da forma de integração; ver `docs/integracao-asura.md`).
-- [ ] **Fase 4** — Confirmação do restaurante + dupla aprovação
+- [x] **OCR Fiscal (notinhas)** — foto/PDF → OCR (Tesseract, inclinação, iluminação, QR Code) → itens e totais com reconciliação pela soma → vínculo com produtos (memorizado/EAN/similaridade segura, abreviações, conversão) → conferência e antifraude → aprovação do restaurante + aprovação do BPO (pessoas diferentes) → liberação para o agente lançar no Asura. Catálogo do Asura por CSV; produto novo com aprovação de outra pessoa.
+- [ ] **Fase 4** — Confirmação do restaurante + dupla aprovação **para as NF-e (XML)** (as notinhas já têm)
 - [ ] **Fase 5** — Cadastro inteligente de produtos
 - [ ] **Fase 6** — Integração Asura
 - [ ] **Fase 7** — Testes, segurança e implantação
@@ -84,7 +91,8 @@ humana. Toda ação humana sobre uma nota que não seja aprovação obrigatória
 - **Produtividade**: confirmação em lote pelo restaurante (lista das entregas do dia) e aprovação em lote pelo BPO das notas sem nenhuma ocorrência pendente — cada nota continua com registro individual de quem aprovou. Lembretes automáticos pelo agente; bloqueio automático no prazo é etapa do agente.
 - Ao aprovar, a nota fica APROVADA e o agente lança no próximo ciclo; incluir no portão `impedimentos_para_lancar` a checagem das duas aprovações por pessoas diferentes.
 
-### Fase 5 — Cadastro inteligente de produtos
+### Fase 5 — Cadastro inteligente de produtos (base pronta em `app/produtos`, usada pelas notinhas)
+- Falta: aplicar `corresponder()` aos itens das NF-e (XML) e exigir itens vinculados no portão `impedimentos_para_lancar` das notas.
 - Tabela de vínculo `fornecedor + código/descrição XML → produto Asura`, com fator de conversão de unidade (CX→UN, PCT→UN, KG, L).
 - Sugestão por EAN, depois similaridade de texto; **sempre exigir confirmação** para vínculo novo. Nunca criar produto no Asura automaticamente.
 - **Vínculo confirmado uma vez é reaproveitado automaticamente** pelo agente nas próximas notas do mesmo fornecedor: é isso que leva o % sem intervenção para perto de 100% em compras recorrentes. Confirmar vínculo conta como intervenção (`vincular_produto`). Fila de vínculos pendentes agrupada por produto (um vínculo resolve todas as notas que o usam).
