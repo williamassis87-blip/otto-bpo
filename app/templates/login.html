@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% from "_marca.html" import otto_logo %}
 {% block titulo %}Entrar · Otto{% endblock %}
 {% block publico %}
 <div class="login-fundo">
   <section class="login-lado">
     <a href="/" class="marca" aria-label="Otto">
-      <img class="marca-simbolo-img" src="/static/marca/otto-simbolo.png" alt="" width="34" height="34"><span class="marca-nome"><img class="marca-logo" src="/static/marca/otto-logo.png" alt="Otto" width="70" height="28"><span>FUNCIONÁRIO DIGITAL DO BPO</span></span>
+      {{ otto_logo('completa') }}
     </a>
     <div>
       <h2>Funcionário digital do BPO.</h2>
@@ -19,7 +20,7 @@
   </section>
   <section class="login-form">
     <form class="login-card" method="post" action="/login" data-nativo>
-      <img class="login-logo-movel" src="/static/marca/otto-logo-escuro.png" alt="Otto" width="90" height="36">
+      {{ otto_logo('padrao', 'sobre-claro login-logo-movel') }}
       <h1>Entrar</h1>
       <p class="sub">Use o e-mail e a senha cadastrados pelo administrador.</p>
       {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}

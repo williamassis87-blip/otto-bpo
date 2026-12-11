@@ -1,4 +1,5 @@
 <!doctype html>
+{% from "_marca.html" import otto_logo, otto_simbolo %}
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
@@ -6,7 +7,8 @@
   <meta name="theme-color" content="#101D32">
   <title>{% block titulo %}{% if self.cabecalho() %}{{ self.cabecalho()|striptags|trim }} · {% endif %}Otto{% endblock %}</title>
   <link rel="preload" href="/static/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="icon" href="/static/marca/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="/static/marca/otto-simbolo.svg" type="image/svg+xml">
+  <link rel="alternate icon" href="/static/marca/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/static/marca/apple-touch-icon.png">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
@@ -16,10 +18,14 @@
 {% if usuario %}
 <div class="shell">
   <aside class="sidebar" id="sidebar" aria-label="Menu principal">
-    {# A marca inteira (símbolo + nome) volta ao Dashboard, de qualquer página. #}
-    <a href="/" class="marca" id="marca" title="Ir para o Dashboard" aria-label="Otto — ir para o Dashboard">
-      <img class="marca-simbolo-img" src="/static/marca/otto-simbolo.png" alt="" width="34" height="34"><span class="marca-nome"><img class="marca-logo" src="/static/marca/otto-logo.png" alt="Otto" width="70" height="28"><span>FUNCIONÁRIO DIGITAL DO BPO</span></span>
-    </a>
+    <div class="sidebar-topo">
+      {# A marca inteira volta ao Dashboard, de qualquer página. Computador: logo + slogan; tablet: logo; celular:
+         só o lettering compacto; menu recolhido: símbolo. #}
+      <a href="/" class="marca" id="marca" title="Ir para o Dashboard" aria-label="Otto — ir para o Dashboard">
+        {{ otto_simbolo() }}{{ otto_logo('completa', 'marca-logo marca-logo--completa') }}{{ otto_logo('compacta', 'marca-logo marca-logo--compacta') }}
+      </a>
+      <button type="button" class="botao-icone fechar-menu" id="fechar-menu" aria-label="Fechar menu">{{ icone('x') }}</button>
+    </div>
     <nav class="menu" id="menu-principal">
       {% for grupo, itens in menu %}
       <div class="menu-grupo">
@@ -43,7 +49,8 @@
 
   <div class="principal" id="app-main">
     <header class="topo">
-      <button type="button" class="botao-icone menu-btn" id="menu-btn" aria-label="Abrir menu">{{ icone('menu') }}</button>
+      <button type="button" class="botao-icone menu-btn" id="menu-btn" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">{{ icone('menu') }}</button>
+      <a href="/" class="topo-marca" aria-label="Otto — ir para o Dashboard">{{ otto_logo('compacta', 'sobre-claro') }}</a>
       <div class="topo-titulo">
         {% if grupo_ativo %}<span>{{ grupo_ativo }}</span>{{ icone('chevron-right', 'p') }}{% endif %}
         <strong>{{ item_ativo.rotulo if item_ativo else (self.cabecalho()|striptags|trim) }}</strong>

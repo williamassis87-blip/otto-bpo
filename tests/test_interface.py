@@ -11,7 +11,7 @@ from tests.nfe_factory import nfe_xml
 ROTAS_GESTAO = ["/", "/importar", "/importar?aba=foto", "/importar?aba=pdf", "/notas", "/notas/1", "/notinhas",
                 "/conferencia", "/aprovacoes", "/restaurantes", "/fornecedores", "/produtos", "/produtividade",
                 "/relatorios", "/auditoria", "/configuracoes", "/importacoes/1"]
-MARCA = re.compile(r'<a href="/" class="marca" id="marca"[^>]*>.*?<img class="marca-logo" src="/static/marca/otto-logo.png" alt="Otto"[^>]*><span>FUNCIONÁRIO DIGITAL DO BPO</span>', re.S)
+MARCA = re.compile(r'<a href="/" class="marca" id="marca"[^>]*>.*?class="otto-logo otto-logo--completa.*?aria-label="Otto".*?Funcionário digital do BPO</span>', re.S)
 
 
 @pytest.fixture()
@@ -87,7 +87,25 @@ def test_paginas_respeitam_a_csp(client, com_dados, admin):
 
 
 def test_arquivos_estaticos_do_design(client):
-    for caminho in ("/static/icones.svg", "/static/style.css", "/static/app.js", "/static/favicon.svg",
+    for caminho in ("/static/icones.svg", "/static/style.css", "/static/app.js", "/static/marca/otto-simbolo.svg",
                     "/static/fonts/inter-latin-wght-normal.woff2"):
         assert client.get(caminho).status_code == 200, caminho
     assert 'id="i-layout-dashboard"' in client.get("/static/icones.svg").text
+
+
+def test_otto_logo_responsivo(client, admin):
+    """OttoLogo vetorial: completa (logo + slogan) no menu, compacta no menu do celular e no topo; símbolo no trilho."""
+    login(client, admin.email)
+    html = client.get("/").text
+    assert html.count('class="otto-logo otto-logo--completa marca-logo marca-logo--completa"') == 1
+    assert html.count('class="otto-logo otto-logo--compacta marca-logo marca-logo--compacta"') == 1
+    assert 'class="topo-marca"' in html and 'otto-logo--compacta sobre-claro' in html
+    assert 'class="otto-simbolo' in html
+    assert 'id="fechar-menu"' in html and 'aria-controls="sidebar"' in html
+    assert "<img" not in html.split('id="marca"')[1].split("</a>")[0]  # a marca é SVG, não imagem de fundo
+    assert 'href="/static/marca/otto-simbolo.svg"' in html
+    for arq in ("otto-simbolo.svg", "otto-logo.svg", "otto-logo-escuro.svg", "favicon-32.png", "apple-touch-icon.png"):
+        assert client.get(f"/static/marca/{arq}").status_code == 200, arq
+    client.cookies.clear()
+    login_html = client.get("/login").text
+    assert "otto-logo--completa" in login_html and "login-logo-movel" in login_html

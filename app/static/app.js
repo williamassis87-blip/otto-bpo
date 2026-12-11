@@ -14,11 +14,30 @@
   /* ------------------------------------------------------------ menu */
   try { if (localStorage.getItem("menu-recolhido") === "1") raizHtml.classList.add("menu-recolhido"); } catch (e) {}
 
+  /* Celular (≤767): gaveta. Tablet (768–1023): trilho que expande por cima. Computador (≥1024): recolhe para o trilho. */
+  var mqCelular = window.matchMedia("(max-width: 767px)");
+  var mqTablet = window.matchMedia("(min-width: 768px) and (max-width: 1023px)");
+
   function alternarMenu() {
+    if (mqTablet.matches) { raizHtml.classList.toggle("menu-expandido"); return; }
     var recolhido = raizHtml.classList.toggle("menu-recolhido");
     try { localStorage.setItem("menu-recolhido", recolhido ? "1" : "0"); } catch (e) {}
   }
-  function fecharGaveta() { raizHtml.classList.remove("menu-aberto"); }
+  function abrirGaveta() {
+    raizHtml.classList.add("menu-aberto");
+    var b = document.getElementById("menu-btn"); if (b) b.setAttribute("aria-expanded", "true");
+    var f = document.getElementById("fechar-menu"); if (f) f.focus({ preventScroll: true });
+  }
+  function fecharGaveta() {
+    var estavaAberta = raizHtml.classList.contains("menu-aberto");
+    raizHtml.classList.remove("menu-aberto", "menu-expandido");
+    var b = document.getElementById("menu-btn");
+    if (b) { b.setAttribute("aria-expanded", "false"); if (estavaAberta && mqCelular.matches) b.focus({ preventScroll: true }); }
+  }
+  /* ao trocar de faixa de tamanho (girar o tablet, redimensionar), nada fica aberto por cima do conteúdo */
+  [mqCelular, mqTablet].forEach(function (mq) {
+    if (mq.addEventListener) mq.addEventListener("change", function () { raizHtml.classList.remove("menu-aberto", "menu-expandido"); });
+  });
 
   /* ------------------------------------------------------------ barra de progresso da navegação */
   function inicioCarregamento() {
@@ -269,12 +288,14 @@
     iniciarAbas(raiz);
     iniciarTooltips(raiz);
     var btn = raiz.querySelector("#menu-btn");
-    if (btn) btn.addEventListener("click", function () { raizHtml.classList.add("menu-aberto"); });
+    if (btn) btn.addEventListener("click", abrirGaveta);
   }
 
   document.addEventListener("DOMContentLoaded", function () {
     var recolher = document.getElementById("recolher-menu");
     if (recolher) recolher.addEventListener("click", alternarMenu);
+    var fechar = document.getElementById("fechar-menu");
+    if (fechar) fechar.addEventListener("click", fecharGaveta);
     var fundo = document.getElementById("fundo-menu");
     if (fundo) fundo.addEventListener("click", fecharGaveta);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") fecharGaveta(); });

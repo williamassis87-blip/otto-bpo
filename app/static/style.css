@@ -34,16 +34,10 @@ h1,h2,h3{letter-spacing:-.01em}
 
 /* ---------------------------------------------------------------- shell */
 .shell{display:grid;grid-template-columns:var(--menu) minmax(0,1fr);min-height:100vh;transition:grid-template-columns var(--transicao)}
-.menu-recolhido .shell{grid-template-columns:var(--menu-recolhido) minmax(0,1fr)}
 .sidebar{background:var(--midnight);color:#B9C6DA;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;overflow:hidden;z-index:30}
 .marca{display:flex;align-items:center;gap:11px;padding:18px 16px 16px;color:#fff;border-radius:10px;margin:6px 8px 4px;cursor:pointer;transition:background var(--transicao)}
 .marca:hover{background:rgba(255,255,255,.06);color:#fff}
 .marca:focus-visible{outline:none;box-shadow:0 0 0 2px rgba(57,120,246,.6)}
-.marca-simbolo{width:34px;height:34px;flex-shrink:0;border-radius:9px;display:grid;place-items:center;background:linear-gradient(145deg,#3978F6 0%,#2A63DB 55%,#1C4FBF 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 4px 10px -4px rgba(57,120,246,.7)}
-.marca-simbolo svg{width:20px;height:20px}
-.marca-nome{display:flex;flex-direction:column;line-height:1.1;white-space:nowrap}
-.marca-nome strong{font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1}
-.marca-nome span{font-size:9.5px;font-weight:600;letter-spacing:.12em;white-space:nowrap;color:#8FA3C0;margin-top:4px}
 .menu{flex:1;overflow-y:auto;overflow-x:hidden;padding:6px 10px 12px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.12) transparent}
 .menu-grupo{margin-top:14px}
 .menu-grupo-titulo{font-size:10.5px;font-weight:600;letter-spacing:.12em;color:#6F829F;padding:0 10px 6px;white-space:nowrap}
@@ -59,13 +53,6 @@ h1,h2,h3{letter-spacing:-.01em}
 .selo-guard{display:flex;gap:10px;align-items:center;margin:0 0 8px;padding:10px 11px;border-radius:9px;background:rgba(22,163,74,.1);color:#9FDDB6;font-size:12px;line-height:1.35;white-space:nowrap;overflow:hidden}
 .selo-guard .icone-svg{color:#4ADE80}
 .selo-guard small{display:block;color:#7FA79A;font-size:11px}
-.menu-recolhido .marca-nome,.menu-recolhido .menu-grupo-titulo,.menu-recolhido .menu-item span,.menu-recolhido .menu-item .tag-fase,.menu-recolhido .menu-item .contador,.menu-recolhido .selo-guard div{display:none}
-.menu-recolhido .menu-grupo-titulo{display:block;height:1px;background:rgba(255,255,255,.08);margin:6px 10px 10px;padding:0;font-size:0}
-.menu-recolhido .menu-item{justify-content:center;padding:0}
-.menu-recolhido .marca{justify-content:center;padding:18px 0 16px}
-.menu-recolhido .selo-guard{justify-content:center;padding:10px 0}
-.menu-recolhido .menu-recolher .icone-svg{transform:scaleX(-1)}
-
 .principal{min-width:0;display:flex;flex-direction:column}
 .topo{position:sticky;top:0;z-index:20;height:60px;display:flex;align-items:center;gap:14px;padding:0 28px;background:rgba(255,255,255,.82);backdrop-filter:saturate(180%) blur(12px);border-bottom:1px solid var(--borda-2)}
 .topo-titulo{flex:1;min-width:0;font-size:14px;color:var(--texto-2);display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -387,34 +374,8 @@ input.curto{width:84px}
 /* ---------------------------------------------------------------- responsivo */
 @media (max-width:1100px){
   .cards.quatro{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .hero,.importar-grade{grid-template-columns:1fr}
-  .grade-3{grid-template-columns:1fr 1fr}
-}
-@media (max-width:900px){
-  .shell,.menu-recolhido .shell{grid-template-columns:1fr}
-  .sidebar{position:fixed;left:0;top:0;bottom:0;width:272px;transform:translateX(-100%);transition:transform .22s cubic-bezier(.2,.7,.3,1);box-shadow:0 0 40px rgba(0,0,0,.3)}
-  .menu-aberto .sidebar{transform:none}
-  .menu-aberto .fundo-menu{display:block;position:fixed;inset:0;background:rgba(16,29,50,.45);z-index:25}
-  .menu-recolhido .marca-nome,.menu-recolhido .menu-item span,.menu-recolhido .menu-grupo-titulo{display:revert}
-  .menu-rodape .menu-recolher{display:none}
-  .menu-btn{display:inline-grid}
-  .topo{padding:0 14px}
-  .usuario-info{display:none}
-  .topo-titulo>span,.topo-titulo>.icone-svg{display:none}
-  main{padding:20px 16px 40px}
-  .grade-2,.grade-3,.grade-conferencia,.grade-notinha{grid-template-columns:1fr}
-  .imagens{position:static;max-height:none}
-  .form-grade label.largo{grid-column:auto}
-  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .card strong{font-size:23px}
-  .pagina-cabecalho h1{font-size:21px}
-  .login-fundo{grid-template-columns:1fr}
-  .login-lado{display:none}
-  .automacao-numeros{grid-template-columns:1fr 1fr 1fr}
-  .funil li{grid-template-columns:110px minmax(0,1fr) 40px}
-  .tabela-rolagem{margin:0 -22px}
-  .tabela-rolagem table{min-width:620px}
-  .cards.quatro{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hero,.importar-grade{grid-template-columns:minmax(0,1fr)}
+  .grade-3{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* larguras proporcionais sem style inline (CSP) */
@@ -454,19 +415,139 @@ input.curto{width:84px}
 .acoes-linha{white-space:nowrap}
 .acoes-linha .btn-link{display:inline-flex;align-items:center;gap:4px;margin-right:8px}
 .detalhes-auditoria{max-width:420px;overflow-wrap:anywhere}
-@media (max-width:900px){.campo-filtro,.campo-filtro select{min-width:0;width:100%}.filtros-rel>.btn{width:100%}}
+@media (max-width:767px){.campo-filtro,.campo-filtro select{min-width:0;width:100%}.filtros-rel>.btn{width:100%}}
 .cards.tres{grid-template-columns:repeat(3,minmax(0,1fr))}
 .abas-relatorio{flex-wrap:wrap;overflow-x:visible}
-@media (max-width:900px){.cards.tres{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:560px){.cards.tres{grid-template-columns:1fr}}
+@media (max-width:1023px){.cards.tres{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:479px){.cards.tres{grid-template-columns:minmax(0,1fr)}}
 .titulo-secao-rel{font-size:16px;font-weight:650;margin:0 0 14px;color:var(--midnight)}
 .abas-relatorio{flex-wrap:nowrap;overflow-x:auto}
 
 /* ---------------------------------------------------------------- Marca Otto (logo oficial nas cores da paleta) */
-.marca-logo{display:block;height:28px;width:auto}
-.marca-nome span{margin-top:7px}
-.marca-simbolo-img{display:none;width:34px;height:34px;border-radius:9px;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
-.menu-recolhido .marca-simbolo-img{display:block}
-.login-lado .marca-logo{height:34px}
-.login-logo-movel{display:none;height:36px;width:auto;margin-bottom:28px}
-@media (max-width:900px){.login-logo-movel{display:block}}
+
+/* =====================================================================
+   OttoLogo e navegação responsiva
+   Celular: até 767px · Tablet: 768–1023px · Computador: a partir de 1024px
+   ===================================================================== */
+:root{--otto-acento:#269EFC;--gaveta:min(80vw,320px)}
+.otto-logo{display:inline-flex;flex-direction:column;align-items:flex-start;gap:8px;color:#fff;line-height:1;flex-shrink:0}
+.otto-logo.sobre-claro{color:var(--midnight)}
+.otto-logo__letras{display:block;height:28px;width:auto;overflow:visible}
+.otto-l{fill:currentColor}.otto-a{fill:var(--otto-acento)}
+.otto-logo__slogan{font-size:9.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#8FA3C0;white-space:nowrap}
+.otto-logo--compacta .otto-logo__letras{height:22px}
+.otto-simbolo{display:block;width:36px;height:36px;border-radius:10px;box-shadow:0 0 0 1px rgba(255,255,255,.1);flex-shrink:0}
+
+/* cabeçalho do menu */
+.sidebar-topo{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:84px;padding:0 8px}
+.marca{margin:0;padding:14px 12px;flex:0 1 auto;min-width:0}
+.marca .otto-simbolo,.marca .marca-logo--compacta{display:none}
+.fechar-menu{display:none;color:#B9C6DA}
+.fechar-menu:hover{background:rgba(255,255,255,.08);color:#fff}
+.topo-marca{display:none;color:var(--midnight)}
+.topo-marca:hover{color:var(--midnight)}
+
+/* ---------- Computador (≥1024): menu completo; recolhe para o trilho com o símbolo */
+@media (min-width:1024px){
+  .menu-recolhido .shell{grid-template-columns:var(--menu-recolhido) minmax(0,1fr)}
+  .menu-recolhido .sidebar-topo{justify-content:center;padding:0}
+  .menu-recolhido .marca{padding:14px 0}
+  .menu-recolhido .marca .marca-logo{display:none}
+  .menu-recolhido .marca .otto-simbolo{display:block}
+  .menu-recolhido .menu-grupo-titulo,.menu-recolhido .menu-item span,.menu-recolhido .menu-item .tag-fase,.menu-recolhido .menu-item .contador,.menu-recolhido .selo-guard div{display:none}
+  .menu-recolhido .menu-grupo-titulo{display:block;height:1px;background:rgba(255,255,255,.08);margin:6px 10px 10px;padding:0;font-size:0}
+  .menu-recolhido .menu-item{justify-content:center;padding:0}
+  .menu-recolhido .selo-guard{justify-content:center;padding:10px 0}
+  .menu-recolhido .menu-recolher .icone-svg{transform:scaleX(-1)}
+}
+
+/* ---------- Tablet (768–1023): trilho por padrão; expandir abre o menu por cima, sem espremer o conteúdo */
+@media (min-width:768px) and (max-width:1023px){
+  .shell{grid-template-columns:var(--menu-recolhido) minmax(0,1fr)}
+  .sidebar{width:var(--menu-recolhido);transition:width .22s cubic-bezier(.2,.7,.3,1),box-shadow .22s}
+  .marca .marca-logo--completa .otto-logo__slogan{display:none}
+  .marca .otto-logo__letras{height:26px}
+  html:not(.menu-expandido) .sidebar-topo{justify-content:center;padding:0}
+  html:not(.menu-expandido) .marca{padding:14px 0}
+  html:not(.menu-expandido) .marca .marca-logo{display:none}
+  html:not(.menu-expandido) .marca .otto-simbolo{display:block}
+  html:not(.menu-expandido) .menu-grupo-titulo,html:not(.menu-expandido) .menu-item span,html:not(.menu-expandido) .menu-item .tag-fase,html:not(.menu-expandido) .menu-item .contador,html:not(.menu-expandido) .selo-guard div{display:none}
+  html:not(.menu-expandido) .menu-grupo-titulo{display:block;height:1px;background:rgba(255,255,255,.08);margin:6px 10px 10px;padding:0;font-size:0}
+  html:not(.menu-expandido) .menu-item{justify-content:center;padding:0}
+  html:not(.menu-expandido) .selo-guard{justify-content:center;padding:10px 0}
+  html:not(.menu-expandido) .menu-recolher .icone-svg{transform:scaleX(-1)}
+  .menu-expandido .sidebar{position:fixed;left:0;top:0;bottom:0;width:var(--menu);box-shadow:0 0 48px rgba(0,0,0,.35)}
+  .menu-expandido .fundo-menu{display:block;position:fixed;inset:0;left:var(--menu);background:rgba(16,29,50,.35);z-index:25}
+  .topo{padding:0 20px}
+  main{padding:24px 24px 44px}
+  .grade-conferencia,.grade-notinha{grid-template-columns:minmax(0,1fr)}
+  .imagens{position:static;max-height:none}
+  .tabela-rolagem{margin:0 -22px}
+  .tabela-rolagem table{min-width:640px}
+}
+
+/* ---------- Celular (≤767): menu em gaveta (80% da tela, até 320px), só o lettering compacto */
+@media (max-width:767px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .sidebar{position:fixed;left:0;top:0;bottom:0;width:var(--gaveta);transform:translateX(-102%);transition:transform .24s cubic-bezier(.2,.7,.3,1);box-shadow:0 0 40px rgba(0,0,0,.3);visibility:hidden}
+  .menu-aberto .sidebar{transform:none;visibility:visible}
+  .menu-aberto .fundo-menu{display:block;position:fixed;inset:0;background:rgba(16,29,50,.5);z-index:25}
+  .menu-aberto body{overflow:hidden}
+  .sidebar-topo{min-height:64px;padding:0 8px 0 4px}
+  .marca{padding:12px}
+  .marca .marca-logo--completa{display:none}
+  .marca .marca-logo--compacta{display:inline-flex}
+  .fechar-menu{display:inline-grid}
+  .menu-rodape .menu-recolher{display:none}
+  .menu-item{height:42px}
+  .menu-btn{display:inline-grid;margin-left:-6px}
+  .topo{height:56px;padding:0 12px;gap:10px}
+  .topo-marca{display:inline-flex;align-items:center;padding:4px 2px}
+  .topo-titulo{display:none}
+  .usuario{margin-left:auto}
+  .usuario-info{display:none}
+  main{padding:18px 14px 40px}
+  .pagina-cabecalho{flex-direction:column;align-items:stretch;gap:12px}
+  .pagina-acoes{flex-wrap:wrap}
+  .grade-2,.grade-3,.grade-conferencia,.grade-notinha{grid-template-columns:minmax(0,1fr)}
+  .imagens{position:static;max-height:none}
+  .form-grade{grid-template-columns:minmax(0,1fr)}
+  .form-grade label.largo{grid-column:auto}
+  .cards,.cards.quatro,.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card{padding:14px 14px 13px}
+  .card strong{font-size:22px}
+  .card strong.valor{font-size:18px}
+  .pagina-cabecalho h1{font-size:21px}
+  .login-fundo{grid-template-columns:minmax(0,1fr)}
+  .login-lado{display:none}
+  .automacao-numeros{grid-template-columns:1fr 1fr 1fr}
+  .funil li{grid-template-columns:110px minmax(0,1fr) 40px}
+  .tabela-rolagem{margin:0 -22px}
+  .tabela-rolagem table{min-width:600px}
+  .painel{padding:16px 16px}
+  .abas{margin-left:-14px;margin-right:-14px;padding:0 14px}
+}
+@media (max-width:479px){
+  .cards,.cards.quatro,.kpis{grid-template-columns:minmax(0,1fr)}
+  .automacao-numeros{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .automacao-numeros>div{padding:10px 10px}
+  .automacao-numeros strong{font-size:17px}
+  .automacao-numeros span{font-size:11px;line-height:1.3}
+}
+
+/* login */
+.login-lado .marca{padding:0}
+.login-lado .otto-logo__letras{height:36px}
+.login-logo-movel{display:none;margin-bottom:28px}
+.login-logo-movel .otto-logo__letras{height:34px}
+@media (max-width:767px){.login-logo-movel{display:inline-flex}}
+
+/* nada força a página a ficar mais larga que a tela: itens de grade encolhem e tabelas rolam dentro do painel */
+.shell>*,.grade-2>*,.grade-3>*,.hero>*,.grade-conferencia>*,.grade-notinha>*,.importar-grade>*,.cards>*{min-width:0}
+@media (max-width:1023px){
+  .painel{overflow-x:auto}
+  .painel table{min-width:0}
+}
+@media (min-width:768px) and (max-width:1023px){.principal{grid-column:2}}
+.campo-filtro select,.campo-filtro input{margin:0}
+.campo-filtro label{margin-bottom:0}

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
+{% from "_marca.html" import otto_logo %}
 {% block cabecalho %}Não foi possível abrir{% endblock %}
 {% block conteudo %}<section class="painel"><div class="estado-vazio"><span class="icone-vazio">{{ icone('triangle-alert', 'g') }}</span><h3>{{ mensagem }}</h3><p>Verifique o endereço ou volte para o início.</p><a class="btn primario" href="/">{{ icone('layout-dashboard') }}Ir para o Dashboard</a></div></section>{% endblock %}
-{% block publico %}<div class="login-fundo"><section class="login-lado"><a href="/" class="marca" aria-label="Otto — ir para o Dashboard"><img class="marca-simbolo-img" src="/static/marca/otto-simbolo.png" alt="" width="34" height="34"><span class="marca-nome"><img class="marca-logo" src="/static/marca/otto-logo.png" alt="Otto" width="70" height="28"><span>FUNCIONÁRIO DIGITAL DO BPO</span></span></a><div></div><small></small></section>
+{% block publico %}<div class="login-fundo"><section class="login-lado"><a href="/" class="marca" aria-label="Otto — ir para o Dashboard">{{ otto_logo('completa') }}</a><div></div><small></small></section>
 <section class="login-form"><div class="login-card"><div class="estado-vazio"><span class="icone-vazio">{{ icone('ban', 'g') }}</span><h3>{{ mensagem }}</h3><p>Se precisar deste acesso, fale com o administrador.</p><a class="btn primario" href="/">Voltar ao Dashboard</a></div></div></section></div>{% endblock %}
